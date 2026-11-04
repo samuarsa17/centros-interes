@@ -2,6 +2,8 @@
 // Reflejan las tablas de Supabase para que, cuando conectemos la base de datos,
 // solo haya que cambiar la "capa de datos" (src/data/repositorio.ts) y no las pantallas.
 
+import type { MotivoPendiente, RegistroSorteo } from './lib/asignacion';
+
 /** Código de grado normalizado. Es el mismo valor que se guardará en la base de datos. */
 export type CodigoGrado =
   | 'PREJARDIN' | 'JARDIN' | 'TRANSICION'
@@ -58,6 +60,61 @@ export interface AsignacionGrupo extends Salon {
   ofertaId: number | null;
   /** Cuántos estudiantes tiene el salón. */
   estudiantes: number;
+}
+
+// ─── Propuesta de asignación ─────────────────────────────────────────────────
+
+/** De dónde salió la asignación de un estudiante. */
+export type OrigenAsignacion = 'algoritmo' | 'preescolar' | 'manual';
+
+export type EstadoPropuesta = 'borrador' | 'aprobada';
+
+/** Situación de un estudiante en la propuesta. ofertaId null = pendiente. */
+export interface AsignacionPropuesta {
+  codigo: string;
+  ofertaId: number | null;
+  /** null si está pendiente. */
+  origen: OrigenAsignacion | null;
+  /** Ronda en la que el algoritmo lo asignó (1.ª, 2.ª o 3.ª opción); null en otros casos. */
+  ronda: 1 | 2 | 3 | null;
+  /** Solo si está pendiente: por qué. */
+  motivoPendiente: MotivoPendiente | null;
+}
+
+export interface Propuesta {
+  estado: EstadoPropuesta;
+  semilla: number;
+  proporcionalPorGrupo: boolean;
+  /** Fechas en formato ISO 8601 (UTC). */
+  generadaEn: string;
+  generadaPor: string;
+  aprobadaEn: string | null;
+  aprobadaPor: string | null;
+  /** Una por estudiante incluido en la propuesta. */
+  asignaciones: AsignacionPropuesta[];
+  advertencias: string[];
+  /** Registro de los sorteos del algoritmo, para auditoría. */
+  sorteos: RegistroSorteo[];
+}
+
+export type TipoCambio = 'generacion' | 'ajuste' | 'aprobacion' | 'reapertura';
+
+/** Entrada del historial de cambios. Equivale a la tabla assignment_history. */
+export interface CambioHistorial {
+  id: number;
+  /** ISO 8601 (UTC). La pone la capa de datos, no la pantalla. */
+  fecha: string;
+  /** Quién hizo el cambio. Lo pone la capa de datos según la sesión, no la pantalla. */
+  usuario: string;
+  tipo: TipoCambio;
+  /** Estudiante afectado (solo en ajustes). */
+  codigo: string | null;
+  ofertaAnteriorId: number | null;
+  ofertaNuevaId: number | null;
+  /** Motivo escrito por coordinación (ajustes y reaperturas). */
+  motivo: string | null;
+  /** Descripción automática (generaciones y aprobaciones). */
+  detalle: string | null;
 }
 
 export type Sesion =

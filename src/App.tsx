@@ -4,6 +4,7 @@ import { SeleccionPreferencias } from './pages/SeleccionPreferencias';
 import { AdminOferta } from './pages/AdminOferta';
 import { AdminImportar } from './pages/AdminImportar';
 import { AdminAsignacion } from './pages/AdminAsignacion';
+import { repositorio } from './data/repositorio';
 import type { Sesion } from './types';
 
 type VistaAdmin = 'oferta' | 'importar' | 'asignacion';
@@ -31,7 +32,7 @@ export default function App() {
             <button className={vista === 'asignacion' ? 'activo' : ''} onClick={() => setVista('asignacion')}>Asignación</button>
           </div>
         )}
-        <button className="barra__salir" onClick={() => setSesion(null)}>Salir</button>
+        <button className="barra__salir" onClick={() => { void repositorio.cerrarSesion(); setSesion(null); }}>Salir</button>
       </nav>
       <main>
         {sesion.rol === 'estudiante'

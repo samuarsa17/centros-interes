@@ -45,7 +45,7 @@ h1, h2 { line-height: 1.2; margin: 0 0 .5rem; letter-spacing: -0.01em; }
 h1 { font-size: clamp(1.5rem, 4vw, 2rem); }
 h2 { font-size: 1.15rem; }
 code { background: var(--primario-claro); padding: 0 .35em; border-radius: 4px; font-size: .9em; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 
 .eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; color: var(--sutil); margin: 0 0 .25rem; font-weight: 600; }
 .sutil { color: var(--sutil); }
@@ -64,7 +64,8 @@ button, input, select { font: inherit; color: inherit; }
 
 /* Formularios */
 label { display: flex; flex-direction: column; gap: .3rem; font-weight: 600; font-size: .9rem; }
-input, select { border: 1px solid var(--borde); border-radius: 8px; padding: .6rem .7rem; background: var(--superficie); font-weight: 400; font-size: 1rem; }
+input, select, textarea { border: 1px solid var(--borde); border-radius: 8px; padding: .6rem .7rem; background: var(--superficie); font-weight: 400; font-size: 1rem; }
+textarea { resize: vertical; min-height: 3rem; }
 fieldset { border: 0; padding: 0; margin: 0; }
 legend { font-weight: 600; font-size: .9rem; margin-bottom: .4rem; }
 
@@ -155,6 +156,36 @@ main { flex: 1; }
 .fila--llena td { background: var(--aviso-claro); }
 .chip--lleno { background: var(--aviso); color: var(--superficie); }
 .tabla select { min-width: 220px; max-width: 100%; }
+fieldset.propuesta__controles:disabled { opacity: .6; }
+
+/* Estado de la propuesta y confirmaciones dentro de la página */
+.estado { display: flex; flex-direction: column; gap: .75rem; }
+.estado--aprobada { border-color: var(--exito); }
+.estado__fila { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.confirmacion { border: 1px solid var(--borde); border-radius: 10px; padding: 1rem; background: var(--fondo); display: flex; flex-direction: column; gap: .75rem; }
+.confirmacion p { margin: 0; }
+.confirmacion .modal__acciones { margin-top: 0; }
+.chip--borrador { background: var(--aviso-claro); color: var(--aviso); }
+.chip--aprobada { background: var(--exito-claro); color: var(--exito); }
+.chip--pendiente { background: var(--error-claro); color: var(--error); }
+.chip--origen-manual, .chip--cambio-ajuste { background: var(--acento-claro); color: var(--acento); }
+.chip--cambio-aprobacion { background: var(--exito-claro); color: var(--exito); }
+.chip--cambio-reapertura { background: var(--aviso-claro); color: var(--aviso); }
+.chip--cambio-generacion, .chip--origen-preescolar { background: var(--borde); color: var(--texto); }
+
+/* Buscador y ajustes */
+.resultados { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .75rem; }
+.resultado { border: 1px solid var(--borde); border-radius: 10px; padding: .85rem 1rem; display: flex; flex-direction: column; gap: .4rem; }
+.resultado__cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; flex-wrap: wrap; }
+.resultado__dato { margin: 0; font-size: .95rem; }
+.preferencias { margin: .25rem 0 0; padding-left: 1.4rem; }
+.preferencia--obtenida { font-weight: 700; color: var(--primario); }
+.ajuste { display: flex; flex-direction: column; gap: .75rem; border: 2px solid var(--primario); border-radius: 10px; padding: 1rem; background: var(--primario-claro); margin-top: .25rem; }
+.ajuste__titulo { margin: 0; }
+.ajuste .alerta { margin: 0; }
+.ajuste .modal__acciones { margin-top: 0; }
+.tabla tr.fila--panel td { display: block; }
+@media (min-width: 721px) { .tabla tr.fila--panel td { display: table-cell; } }
 
 /* Selección de preferencias */
 .saludo h1 { font-size: clamp(1.7rem, 5vw, 2.4rem); }

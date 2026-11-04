@@ -6,13 +6,17 @@
 // que cumpla la misma interfaz `Repositorio`, y las pantallas no cambian.
 
 import type {
-  AsignacionGrupo, Estudiante, Oferta, OfertaPublica, Preferencias, Salon, Sesion,
+  AsignacionGrupo, AsignacionPropuesta, CambioHistorial, Estudiante, Oferta, OfertaPublica,
+  Preferencias, Propuesta, Salon, Sesion,
 } from '../types';
+import type { ResultadoAsignacion } from '../lib/asignacion';
+import { errorMotivo, validarAjuste } from '../lib/ajustes';
 import { OFERTA_INICIAL } from './ofertaInicial';
 import { claveSalon, compararSalones, esPreescolar } from './grados';
 
 export interface Repositorio {
   iniciarSesion(usuario: string, contrasena: string): Promise<Sesion>;
+  cerrarSesion(): Promise<void>;
   // Coordinación
   listarOferta(): Promise<Oferta[]>;
   guardarOferta(oferta: Oferta): Promise<Oferta>;
@@ -24,8 +28,8 @@ export interface Repositorio {
   listarAsignacionesPreescolar(): Promise<AsignacionGrupo[]>;
   /**
    * Asigna un centro a un salón de preescolar (null = quitar la asignación).
-   * Rechaza el cambio si el centro no está activo, no está autorizado para el grado
-   * o si con ese salón se supera el cupo.
+   * Rechaza el cambio si el centro no está activo, no está autorizado para el grado,
+   * si con ese salón se supera el cupo o si la propuesta está aprobada.
    */
   guardarAsignacionPreescolar(salon: Salon, ofertaId: number | null): Promise<void>;
   /**
@@ -33,6 +37,20 @@ export interface Repositorio {
    * que no tenga. Devuelve a cuántos. La versión con Supabase NO la tendrá.
    */
   generarPreferenciasPrueba?(): Promise<number>;
+
+  // Propuesta de asignación (solo coordinación). Quién y cuándo los pone la capa de datos.
+  /** La propuesta actual, o null si aún no se ha generado ninguna. */
+  obtenerPropuesta(): Promise<Propuesta | null>;
+  /** Guarda lo que generó el algoritmo como BORRADOR (reemplaza el borrador anterior). */
+  guardarPropuesta(resultado: ResultadoAsignacion): Promise<Propuesta>;
+  /** Ajuste manual: valida cupo, grado y oferta activa, y lo registra en el historial. */
+  ajustarAsignacion(codigo: string, ofertaId: number, motivo: string): Promise<Propuesta>;
+  aprobarPropuesta(): Promise<Propuesta>;
+  /** Vuelve a borrador una propuesta aprobada. Exige motivo. */
+  reabrirPropuesta(motivo: string): Promise<Propuesta>;
+  /** Historial de cambios, del más reciente al más antiguo. */
+  listarHistorial(): Promise<CambioHistorial[]>;
+
   // Estudiante
   ofertaParaEstudiante(codigo: string): Promise<OfertaPublica[]>;
   obtenerPreferencias(codigo: string): Promise<Preferencias>;
@@ -52,30 +70,59 @@ const ESTUDIANTES_DEMO: Estudiante[] = [
   { codigo: 'DEMO-05', apellidos: 'Prueba Cinco', nombres: 'Toni', grado: '10', grupo: '10A', jornada: 'MAÑANA' },
 ];
 
-const espera = () => new Promise((r) => setTimeout(r, 150)); // simula la red
+const MENSAJE_APROBADA = 'La propuesta está aprobada. Para hacer cambios, primero reábrela.';
 
-class RepositorioSimulado implements Repositorio {
+export class RepositorioSimulado implements Repositorio {
   private oferta: Oferta[] = structuredClone(OFERTA_INICIAL);
   private estudiantes: Estudiante[] = [...ESTUDIANTES_DEMO];
   private preferencias = new Map<string, Preferencias>();
   /** Centro asignado a cada salón de preescolar, por claveSalon(). */
   private centroPorSalon = new Map<string, number>();
+  private sesion: Sesion | null = null;
+  private propuesta: Propuesta | null = null;
+  private historial: CambioHistorial[] = [];
+  private readonly latenciaMs: number;
+
+  /** @param latenciaMs espera falsa de "red" en cada llamada (las pruebas usan 0). */
+  constructor(latenciaMs = 150) {
+    this.latenciaMs = latenciaMs;
+  }
+
+  private espera() { return new Promise((r) => setTimeout(r, this.latenciaMs)); }
+
+  /** Nombre de quien está conectado como coordinación; si no, rechaza la operación. */
+  private usuarioCoordinacion(): string {
+    if (this.sesion?.rol !== 'coordinacion') throw new Error('Solo coordinación puede hacer este cambio.');
+    return this.sesion.nombre;
+  }
+
+  private exigirNoAprobada() {
+    if (this.propuesta?.estado === 'aprobada') throw new Error(MENSAJE_APROBADA);
+  }
+
+  private registrar(usuario: string, cambio: Omit<CambioHistorial, 'id' | 'fecha' | 'usuario'>) {
+    this.historial.push({ id: this.historial.length + 1, fecha: new Date().toISOString(), usuario, ...cambio });
+  }
 
   async iniciarSesion(usuario: string, contrasena: string): Promise<Sesion> {
-    await espera();
+    await this.espera();
     if (contrasena !== CONTRASENA_DEMO) throw new Error('Código o contraseña incorrectos.');
     if (usuario.trim().toLowerCase() === 'coordinacion') {
-      return { rol: 'coordinacion', nombre: 'Coordinación (demo)' };
+      this.sesion = { rol: 'coordinacion', nombre: 'Coordinación (demo)' };
+      return structuredClone(this.sesion);
     }
     const est = this.estudiantes.find((e) => e.codigo.toLowerCase() === usuario.trim().toLowerCase());
     if (!est) throw new Error('Código o contraseña incorrectos.'); // mismo mensaje: no revela si el código existe
-    return { rol: 'estudiante', estudiante: est };
+    this.sesion = { rol: 'estudiante', estudiante: est };
+    return structuredClone(this.sesion);
   }
 
-  async listarOferta() { await espera(); return structuredClone(this.oferta); }
+  async cerrarSesion() { await this.espera(); this.sesion = null; }
+
+  async listarOferta() { await this.espera(); return structuredClone(this.oferta); }
 
   async guardarOferta(oferta: Oferta) {
-    await espera();
+    await this.espera();
     if (oferta.id === 0) {
       const nueva = { ...oferta, id: Math.max(0, ...this.oferta.map((o) => o.id)) + 1 };
       this.oferta.push(nueva);
@@ -85,10 +132,10 @@ class RepositorioSimulado implements Repositorio {
     return structuredClone(oferta);
   }
 
-  async listarEstudiantes() { await espera(); return [...this.estudiantes]; }
+  async listarEstudiantes() { await this.espera(); return [...this.estudiantes]; }
 
   async importarEstudiantes(nuevos: Estudiante[]) {
-    await espera();
+    await this.espera();
     const existentes = new Set(this.estudiantes.map((e) => e.codigo));
     const aAgregar = nuevos.filter((e) => !existentes.has(e.codigo));
     this.estudiantes.push(...aAgregar);
@@ -96,7 +143,7 @@ class RepositorioSimulado implements Repositorio {
   }
 
   async ofertaParaEstudiante(codigo: string): Promise<OfertaPublica[]> {
-    await espera();
+    await this.espera();
     const est = this.estudiantes.find((e) => e.codigo === codigo);
     if (!est) return [];
     // Solo ofertas activas, autorizadas para su grado, y SIN docente ni cupo.
@@ -105,10 +152,10 @@ class RepositorioSimulado implements Repositorio {
       .map(({ id, lineaFormacion, eje, nombre }) => ({ id, lineaFormacion, eje, nombre }));
   }
 
-  async obtenerPreferencias(codigo: string) { await espera(); return [...(this.preferencias.get(codigo) ?? [])]; }
+  async obtenerPreferencias(codigo: string) { await this.espera(); return [...(this.preferencias.get(codigo) ?? [])]; }
 
   async guardarPreferencias(codigo: string, preferencias: Preferencias) {
-    await espera();
+    await this.espera();
     // Las mismas reglas que valida el trigger de la base de datos:
     const permitidas = new Set((await this.ofertaParaEstudiante(codigo)).map((o) => o.id));
     if (preferencias.length !== Math.min(3, permitidas.size)) throw new Error('Debes elegir tres opciones.');
@@ -120,7 +167,7 @@ class RepositorioSimulado implements Repositorio {
   }
 
   async listarPreferencias() {
-    await espera();
+    await this.espera();
     return Object.fromEntries([...this.preferencias].map(([codigo, p]) => [codigo, [...p]]));
   }
 
@@ -142,10 +189,11 @@ class RepositorioSimulado implements Repositorio {
     return [...salones.values()].sort(compararSalones);
   }
 
-  async listarAsignacionesPreescolar() { await espera(); return this.salonesPreescolar(); }
+  async listarAsignacionesPreescolar() { await this.espera(); return this.salonesPreescolar(); }
 
   async guardarAsignacionPreescolar(salon: Salon, ofertaId: number | null) {
-    await espera();
+    await this.espera();
+    this.exigirNoAprobada();
     const clave = claveSalon(salon);
     const salones = this.salonesPreescolar();
     const objetivo = salones.find((s) => claveSalon(s) === clave);
@@ -166,7 +214,8 @@ class RepositorioSimulado implements Repositorio {
   }
 
   async generarPreferenciasPrueba() {
-    await espera();
+    await this.espera();
+    this.exigirNoAprobada();
     let generadas = 0;
     for (const e of this.estudiantes) {
       if (esPreescolar(e.grado) || (this.preferencias.get(e.codigo)?.length ?? 0) > 0) continue;
@@ -182,6 +231,109 @@ class RepositorioSimulado implements Repositorio {
     }
     return generadas;
   }
+
+  // ─── Propuesta de asignación ───────────────────────────────────────────────
+
+  async obtenerPropuesta() { await this.espera(); return structuredClone(this.propuesta); }
+
+  async guardarPropuesta(resultado: ResultadoAsignacion) {
+    await this.espera();
+    const usuario = this.usuarioCoordinacion();
+    this.exigirNoAprobada();
+    const descartados = this.propuesta?.asignaciones.filter((a) => a.origen === 'manual').length ?? 0;
+
+    const asignaciones: AsignacionPropuesta[] = [
+      ...resultado.asignaciones.map((a): AsignacionPropuesta => ({
+        codigo: a.codigo,
+        ofertaId: a.ofertaId,
+        origen: a.via === 'fijada' ? 'preescolar' : 'algoritmo',
+        ronda: a.ronda === 'fijada' ? null : a.ronda,
+        motivoPendiente: null,
+      })),
+      ...resultado.pendientes.map((p): AsignacionPropuesta => ({
+        codigo: p.codigo, ofertaId: null, origen: null, ronda: null, motivoPendiente: p.motivo,
+      })),
+    ].sort((a, b) => (a.codigo < b.codigo ? -1 : a.codigo > b.codigo ? 1 : 0));
+
+    this.propuesta = {
+      estado: 'borrador',
+      semilla: resultado.semilla,
+      proporcionalPorGrupo: resultado.proporcionalPorGrupo,
+      generadaEn: new Date().toISOString(),
+      generadaPor: usuario,
+      aprobadaEn: null,
+      aprobadaPor: null,
+      asignaciones,
+      advertencias: [...resultado.advertencias],
+      sorteos: structuredClone(resultado.sorteos),
+    };
+    this.registrar(usuario, {
+      tipo: 'generacion', codigo: null, ofertaAnteriorId: null, ofertaNuevaId: null, motivo: null,
+      detalle: `Semilla ${resultado.semilla} · reparto proporcional: ${resultado.proporcionalPorGrupo ? 'sí' : 'no'}`
+        + ` · ${resultado.resumen.pendientes} pendientes`
+        + (descartados > 0 ? ` · se descartaron ${descartados} ajustes manuales del borrador anterior` : ''),
+    });
+    return structuredClone(this.propuesta);
+  }
+
+  async ajustarAsignacion(codigo: string, ofertaId: number, motivo: string) {
+    await this.espera();
+    const usuario = this.usuarioCoordinacion();
+    if (!this.propuesta) throw new Error('Primero genera una propuesta.');
+    const estudiante = this.estudiantes.find((e) => e.codigo === codigo);
+    if (!estudiante) throw new Error('El estudiante no existe.');
+
+    // Se vuelve a validar aquí aunque la pantalla ya lo haya hecho.
+    const validacion = validarAjuste({
+      estadoPropuesta: this.propuesta.estado, estudiante, ofertaNuevaId: ofertaId, motivo,
+      ofertas: this.oferta, asignaciones: this.propuesta.asignaciones,
+    });
+    if (!validacion.ok) throw new Error(validacion.error);
+
+    const nueva: AsignacionPropuesta = { codigo, ofertaId, origen: 'manual', ronda: null, motivoPendiente: null };
+    const actual = this.propuesta.asignaciones.find((a) => a.codigo === codigo);
+    const anterior = actual?.ofertaId ?? null;
+    if (actual) Object.assign(actual, nueva);
+    else this.propuesta.asignaciones.push(nueva); // estudiante cargado después de generar la propuesta
+
+    this.registrar(usuario, {
+      tipo: 'ajuste', codigo, ofertaAnteriorId: anterior, ofertaNuevaId: ofertaId, motivo: motivo.trim(), detalle: null,
+    });
+    return structuredClone(this.propuesta);
+  }
+
+  async aprobarPropuesta() {
+    await this.espera();
+    const usuario = this.usuarioCoordinacion();
+    if (!this.propuesta) throw new Error('No hay propuesta para aprobar.');
+    if (this.propuesta.estado === 'aprobada') throw new Error('La propuesta ya está aprobada.');
+    const pendientes = this.propuesta.asignaciones.filter((a) => a.ofertaId === null).length;
+    this.propuesta.estado = 'aprobada';
+    this.propuesta.aprobadaEn = new Date().toISOString();
+    this.propuesta.aprobadaPor = usuario;
+    this.registrar(usuario, {
+      tipo: 'aprobacion', codigo: null, ofertaAnteriorId: null, ofertaNuevaId: null, motivo: null,
+      detalle: `Aprobada con ${pendientes} pendientes`,
+    });
+    return structuredClone(this.propuesta);
+  }
+
+  async reabrirPropuesta(motivo: string) {
+    await this.espera();
+    const usuario = this.usuarioCoordinacion();
+    if (this.propuesta?.estado !== 'aprobada') throw new Error('Solo se puede reabrir una propuesta aprobada.');
+    const error = errorMotivo(motivo);
+    if (error) throw new Error(error);
+    this.propuesta.estado = 'borrador';
+    this.propuesta.aprobadaEn = null;
+    this.propuesta.aprobadaPor = null;
+    this.registrar(usuario, {
+      tipo: 'reapertura', codigo: null, ofertaAnteriorId: null, ofertaNuevaId: null, motivo: motivo.trim(), detalle: null,
+    });
+    return structuredClone(this.propuesta);
+  }
+
+  async listarHistorial() { await this.espera(); return structuredClone(this.historial).reverse(); }
 }
 
 export const repositorio: Repositorio = new RepositorioSimulado();
