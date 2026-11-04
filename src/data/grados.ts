@@ -1,7 +1,7 @@
 // Catálogo cerrado de grados y paquetes.
 // Tener una lista cerrada evita que "4", "4°" y "Cuarto" se traten como grados distintos.
 
-import type { CodigoGrado, Jornada } from '../types';
+import type { CodigoGrado, Jornada, Salon } from '../types';
 
 export const GRADOS: { codigo: CodigoGrado; etiqueta: string }[] = [
   { codigo: 'PREJARDIN', etiqueta: 'Prejardín' },
@@ -38,6 +38,19 @@ export function etiquetaGrado(codigo: CodigoGrado): string {
 
 export function esPreescolar(codigo: CodigoGrado): boolean {
   return PREESCOLAR.includes(codigo);
+}
+
+/** Identificador único de un salón (grado + grupo + jornada), p. ej. "PREJARDIN|PJA|MAÑANA". */
+export function claveSalon(s: Salon): string {
+  return `${s.grado}|${s.grupo}|${s.jornada}`;
+}
+
+/** Ordena salones por grado (según el catálogo), luego grupo y jornada. */
+export function compararSalones(a: Salon, b: Salon): number {
+  const orden = (g: CodigoGrado) => GRADOS.findIndex((x) => x.codigo === g);
+  return orden(a.grado) - orden(b.grado)
+    || a.grupo.localeCompare(b.grupo, 'es')
+    || a.jornada.localeCompare(b.jornada, 'es');
 }
 
 /** Resume una lista de grados: ['6','7','8','9'] → "6° a 9°". */

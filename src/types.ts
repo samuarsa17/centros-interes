@@ -43,6 +43,23 @@ export interface Estudiante {
 /** Preferencias de un estudiante: ids de oferta en orden (posición 0 = opción 1). */
 export type Preferencias = number[];
 
+/**
+ * Salón: grado + grupo + jornada. El mismo grupo puede existir en dos jornadas
+ * (p. ej. PJA de la mañana y PJA de la tarde) y son salones distintos.
+ */
+export interface Salon {
+  grado: CodigoGrado;
+  grupo: string;
+  jornada: Jornada;
+}
+
+/** Centro que los docentes titulares asignan a un salón de preescolar (null = aún sin asignar). */
+export interface AsignacionGrupo extends Salon {
+  ofertaId: number | null;
+  /** Cuántos estudiantes tiene el salón. */
+  estudiantes: number;
+}
+
 export type Sesion =
   | { rol: 'estudiante'; estudiante: Estudiante }
   | { rol: 'coordinacion'; nombre: string };

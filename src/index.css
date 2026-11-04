@@ -71,6 +71,9 @@ legend { font-weight: 600; font-size: .9rem; margin-bottom: .4rem; }
 .alerta { padding: .65rem .85rem; border-radius: 8px; margin: .75rem 0 0; font-size: .95rem; }
 .alerta--error { background: var(--error-claro); color: var(--error); }
 .alerta--exito { background: var(--exito-claro); color: var(--exito); }
+.alerta--aviso { background: var(--aviso-claro); color: var(--texto); }
+.alerta--aviso strong { color: var(--aviso); }
+.alerta ul { margin: .35rem 0 0; padding-left: 1.2rem; }
 
 /* Login */
 .login { min-height: 100vh; display: grid; gap: 1.5rem; padding: 2rem 1rem; max-width: 960px; margin: 0 auto; align-content: center; grid-template-columns: 1fr; }
@@ -141,6 +144,17 @@ main { flex: 1; }
 .errores summary { cursor: pointer; font-weight: 600; color: var(--error); margin: .5rem 0; }
 .errores ul { margin: 0 0 1rem; padding-left: 1.2rem; font-size: .9rem; display: grid; gap: .25rem; }
 .vacio { text-align: center; color: var(--sutil); }
+
+/* Asignación */
+.propuesta__controles { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; margin-top: 1rem; }
+.propuesta__controles label:not(.casilla) { min-width: 200px; }
+.casilla { flex-direction: row; align-items: center; gap: .5rem; padding: .6rem 0; cursor: pointer; }
+.casilla input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--primario); }
+.semilla { margin: 0; }
+.semilla code { font-size: 1rem; }
+.fila--llena td { background: var(--aviso-claro); }
+.chip--lleno { background: var(--aviso); color: var(--superficie); }
+.tabla select { min-width: 220px; max-width: 100%; }
 
 /* Selección de preferencias */
 .saludo h1 { font-size: clamp(1.7rem, 5vw, 2.4rem); }
