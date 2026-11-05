@@ -3,6 +3,7 @@
 
 import type { Estudiante } from '../types';
 import { normalizarGrado, normalizarJornada } from '../data/grados';
+import { descargarArchivo, TIPO_XLSX } from './descarga';
 
 export interface FilaConError {
   fila: number; // número de fila en el Excel
@@ -146,13 +147,5 @@ export async function descargarPlantilla(): Promise<void> {
   ].forEach((t) => notas.addRow([t]));
   notas.getColumn(1).width = 80;
 
-  const buffer = await libro.xlsx.writeBuffer();
-  const url = URL.createObjectURL(new Blob([buffer], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'plantilla_estudiantes.xlsx';
-  a.click();
-  URL.revokeObjectURL(url);
+  descargarArchivo(await libro.xlsx.writeBuffer(), 'plantilla_estudiantes.xlsx', TIPO_XLSX);
 }

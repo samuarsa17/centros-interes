@@ -2,7 +2,8 @@
 
 import { repositorio } from '../../data/repositorio';
 import { claveSalon, esPreescolar } from '../../data/grados';
-import type { EntradaAsignacion, MotivoPendiente } from '../../lib/asignacion';
+import type { EntradaAsignacion } from '../../lib/asignacion';
+import { MOTIVOS, NO_INCLUIDO, etiquetaJornada, fechaHora } from '../../lib/textos';
 import type {
   AsignacionGrupo, AsignacionPropuesta, CambioHistorial, Estudiante, Oferta, Preferencias, Propuesta,
 } from '../../types';
@@ -47,15 +48,7 @@ export function prepararEntrada(d: Datos, proporcionalPorGrupo: boolean, semilla
   };
 }
 
-export const MOTIVOS: Record<MotivoPendiente, string> = {
-  sin_cupo: 'Sin cupo en sus opciones',
-  sin_preferencias: 'No registró preferencias',
-  sin_opciones_validas: 'Sus opciones no son válidas (centro inactivo o no autorizado)',
-  preescolar_sin_asignar: 'Preescolar: falta asignar centro a su salón',
-};
-
-/** Texto para un estudiante que no estaba cargado cuando se generó la propuesta. */
-export const NO_INCLUIDO = 'No estaba cargado cuando se generó la propuesta';
+export { MOTIVOS, NO_INCLUIDO, etiquetaJornada, fechaHora };
 
 /** Pendientes: sin centro en la propuesta o cargados después de generarla. */
 export function listarPendientes(datos: Datos): { estudiante: Estudiante; motivo: string }[] {
@@ -70,9 +63,6 @@ export function listarPendientes(datos: Datos): { estudiante: Estudiante; motivo
     });
 }
 
-const JORNADAS: Record<string, string> = { 'MAÑANA': 'Mañana', TARDE: 'Tarde', 'ÚNICA': 'Única' };
-export const etiquetaJornada = (j: string) => JORNADAS[j] ?? j;
-
 /** Nombre del centro; null = pendiente. */
 export function nombreCentro(oferta: readonly Oferta[], id: number | null): string {
   if (id === null) return 'Pendiente';
@@ -84,11 +74,6 @@ export function etiquetaOrigen(a: AsignacionPropuesta): string {
   if (a.origen === 'preescolar') return 'Preescolar (por salón)';
   if (a.origen === 'algoritmo') return `Algoritmo · ${a.ronda}.ª opción`;
   return 'Pendiente';
-}
-
-/** Fecha y hora de Colombia, p. ej. "4/11/26, 3:05:12 p. m." */
-export function fechaHora(iso: string): string {
-  return new Date(iso).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'short', timeStyle: 'medium' });
 }
 
 /** Minúsculas y sin tildes, para buscar "Muñoz" escribiendo "munoz". */

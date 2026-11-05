@@ -15,6 +15,7 @@ import { Buscador } from './asignacion/Buscador';
 import { Pendientes } from './asignacion/Pendientes';
 import { PanelAjuste } from './asignacion/PanelAjuste';
 import { Historial } from './asignacion/Historial';
+import { Reportes } from './asignacion/Reportes';
 
 export function AdminAsignacion() {
   const [datos, setDatos] = useState<Datos | null>(null);
@@ -224,6 +225,8 @@ export function AdminAsignacion() {
       {propuesta && (
         <Pendientes datos={datos} puedeAjustar={puedeAjustar} ajustando={ajustando} onAjustar={setAjustando} panel={panel} />
       )}
+
+      <Reportes datos={datos} />
 
       <Historial datos={datos} />
     </section>

@@ -184,6 +184,10 @@ fieldset.propuesta__controles:disabled { opacity: .6; }
 .ajuste__titulo { margin: 0; }
 .ajuste .alerta { margin: 0; }
 .ajuste .modal__acciones { margin-top: 0; }
+.reportes { list-style: none; margin: .75rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+.reportes li { display: flex; justify-content: space-between; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; border: 1px solid var(--borde); border-radius: 10px; padding: .75rem 1rem; }
+.reportes li > div { display: flex; flex-direction: column; flex: 1 1 260px; }
+.reportes li .sutil { font-size: .9rem; }
 .tabla tr.fila--panel td { display: block; }
 @media (min-width: 721px) { .tabla tr.fila--panel td { display: table-cell; } }
 
