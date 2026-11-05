@@ -74,7 +74,7 @@ const MENSAJE_APROBADA = 'La propuesta está aprobada. Para hacer cambios, prime
 
 export class RepositorioSimulado implements Repositorio {
   private oferta: Oferta[] = structuredClone(OFERTA_INICIAL);
-  private estudiantes: Estudiante[] = [...ESTUDIANTES_DEMO];
+  private estudiantes: Estudiante[];
   private preferencias = new Map<string, Preferencias>();
   /** Centro asignado a cada salón de preescolar, por claveSalon(). */
   private centroPorSalon = new Map<string, number>();
@@ -83,12 +83,18 @@ export class RepositorioSimulado implements Repositorio {
   private historial: CambioHistorial[] = [];
   private readonly latenciaMs: number;
 
-  /** @param latenciaMs espera falsa de "red" en cada llamada (las pruebas usan 0). */
-  constructor(latenciaMs = 150) {
+  /**
+   * @param latenciaMs espera falsa de "red" en cada llamada (las pruebas usan 0).
+   * @param estudiantesIniciales por defecto, los 5 estudiantes DEMO (la simulación arranca sin ellos).
+   */
+  constructor(latenciaMs = 150, estudiantesIniciales: readonly Estudiante[] = ESTUDIANTES_DEMO) {
     this.latenciaMs = latenciaMs;
+    this.estudiantes = [...estudiantesIniciales];
   }
 
-  private espera() { return new Promise((r) => setTimeout(r, this.latenciaMs)); }
+  private espera() {
+    return this.latenciaMs === 0 ? Promise.resolve() : new Promise((r) => setTimeout(r, this.latenciaMs));
+  }
 
   /** Nombre de quien está conectado como coordinación; si no, rechaza la operación. */
   private usuarioCoordinacion(): string {
