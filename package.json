@@ -12,6 +12,7 @@
     "simulacion": "tsx scripts/simulacion_2027.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.0",
     "exceljs": "^4.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
