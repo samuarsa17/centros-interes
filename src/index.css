@@ -226,3 +226,11 @@ fieldset.propuesta__controles:disabled { opacity: .6; }
   .barra { gap: .25rem; }
 }
 @media (max-width: 480px) { .barra:has(.barra__menu) .barra__marca { display: none; } }
+
+/* Inicio de sesión real: verificación en dos pasos */
+.login--una-columna { max-width: 480px; }
+@media (min-width: 760px) { .login--una-columna { grid-template-columns: 1fr; } }
+.qr { display: flex; flex-direction: column; align-items: center; gap: .5rem; text-align: center; }
+.qr img { background: #fff; padding: .5rem; border-radius: 8px; }
+.qr__clave { font-size: 1.05rem; letter-spacing: .05em; word-break: break-all; user-select: all; }
+.cargando-app { text-align: center; padding: 3rem 1rem; }
