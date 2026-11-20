@@ -1,5 +1,6 @@
-// Estudiantes de coordinación: importación desde Excel, lista por salón, creación de cuentas
-// (con tarjetas imprimibles) y restablecimiento de contraseñas. Solo usa la capa de datos `estudiantes`.
+// Estudiantes de coordinación: fechas de inscripción, importación desde Excel, lista por salón,
+// creación de cuentas (con tarjetas imprimibles) y restablecimiento de contraseñas.
+// Solo usa las capas de datos `estudiantes` e `inscripcion` (esta última, dentro de SeccionInscripcion).
 
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { estudiantes, type ResultadoGuardado } from '../data/estudiantes';
@@ -8,6 +9,7 @@ import { descargarPlantilla, leerExcelEstudiantes, type ResultadoImportacion } f
 import {
   agruparPorSalon, armarTarjetas, crearEnLotes, descripcionSalon, type Tarjeta,
 } from '../lib/creacionCuentas';
+import { SeccionInscripcion } from './SeccionInscripcion';
 import { TarjetasCuentas } from './TarjetasCuentas';
 import type { Estudiante, EstudianteRegistrado, ResultadoCuenta } from '../types';
 
@@ -136,6 +138,8 @@ export function AdminImportar() {
       </header>
 
       {errorCarga && <p className="alerta alerta--error" role="alert">{errorCarga}</p>}
+
+      <SeccionInscripcion />
 
       <div className="tarjeta pasos">
         <ol>

@@ -219,6 +219,13 @@ fieldset.propuesta__controles:disabled { opacity: .6; }
 .centro__nombre { font-size: 1.1rem; font-weight: 700; line-height: 1.25; padding-right: 2rem; }
 .centro__eje { font-size: .88rem; color: var(--sutil); }
 .centro__insignia { position: absolute; top: .75rem; right: .75rem; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--primario); color: var(--sobre-primario); display: grid; place-items: center; font-weight: 800; }
+/* Inscripción cerrada: los centros elegidos se ven normales; los demás, atenuados. */
+.opciones--lectura .centro:disabled { cursor: default; }
+.opciones--lectura .centro--elegido:disabled { opacity: 1; }
+
+/* Coordinación: sección Inscripción */
+.inscripcion__campos { margin-top: 1rem; }
+.inscripcion__acciones { justify-content: flex-start; }
 
 @media (max-width: 480px) {
   .barra__marca { font-size: .95rem; }

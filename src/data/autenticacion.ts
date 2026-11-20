@@ -20,7 +20,6 @@ import {
   usuarioAIdentificador,
   type Pantalla,
 } from '../lib/acceso';
-import type { CodigoGrado } from '../types';
 
 export interface EstadoAcceso {
   pantalla: Pantalla;
@@ -125,33 +124,6 @@ export async function prepararActivacion(): Promise<DatosActivacion> {
 /** Confirma la activación con el primer código de la app; la sesión queda en aal2. */
 export function confirmarActivacion(factorId: string, codigo: string): Promise<EstadoAcceso> {
   return verificar(factorId, codigo);
-}
-
-// ── Datos del estudiante (pantalla temporal) ─────────────────────────────────
-
-export interface MiEstudiante {
-  codigo: string;
-  nombres: string;
-  apellidos: string;
-  grado: CodigoGrado;
-  grupo: string | null;
-}
-
-/** La fila del propio estudiante (RLS solo deja ver la suya). */
-export async function miEstudiante(): Promise<MiEstudiante | null> {
-  const { data, error } = await obtenerSupabase()
-    .from('students')
-    .select('institutional_code, first_names, last_names, grade, school_group')
-    .maybeSingle();
-  if (error) throw new Error('No se pudieron leer tus datos. Inténtalo de nuevo.');
-  if (!data) return null;
-  return {
-    codigo: data.institutional_code,
-    nombres: data.first_names,
-    apellidos: data.last_names,
-    grado: data.grade as CodigoGrado,
-    grupo: data.school_group,
-  };
 }
 
 // TEMPORAL (prueba de la entrega 3): cuántas ofertas puede leer coordinación desde Supabase.

@@ -5,6 +5,7 @@
 
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { MODO_DEMO, obtenerSupabase } from '../lib/supabase';
+import { leerAnoActivo } from './anoEscolar';
 import { esPreescolar, normalizarGrado, normalizarJornada } from './grados';
 import { repositorio } from './repositorio';
 import { generarContrasena, motivoCodigoInvalido } from '../../supabase/functions/_shared/cuentas.ts';
@@ -76,14 +77,7 @@ async function mensajeDeFuncion(error: unknown): Promise<string> {
 
 class EstudiantesSupabase implements RepositorioEstudiantes {
   private async anoActivo(): Promise<number> {
-    const { data, error } = await obtenerSupabase().from('school_years').select('id, year').eq('is_active', true);
-    if (error) throw new Error('No se pudo leer el año escolar.');
-    if (data.length !== 1) {
-      throw new Error(data.length === 0
-        ? 'No hay un año escolar activo. Actívalo en Supabase (school_years.is_active).'
-        : 'Hay más de un año escolar activo. Deja solo uno activo en Supabase.');
-    }
-    return data[0].id;
+    return (await leerAnoActivo()).id;
   }
 
   async listar(): Promise<EstudianteRegistrado[]> {

@@ -1,30 +1,81 @@
 // Formulario de selección: el estudiante elige 3 Centros de Interés en orden de preferencia.
 // Solo ve los centros autorizados para su grado y NUNCA ve al docente líder.
+// Si la inscripción no está abierta, ve su oferta y sus preferencias guardadas, pero no puede cambiarlas.
+// Todo pasa por la capa de datos `fuente` (Supabase o demo); la pantalla no sabe cuál es.
 
 import { useEffect, useState } from 'react';
-import { repositorio } from '../data/repositorio';
+import type { InscripcionEstudiante } from '../data/inscripcion';
 import { esPreescolar, etiquetaGrado } from '../data/grados';
-import type { Estudiante, OfertaPublica } from '../types';
+import { estadoInscripcion, textoEstado, type FechasInscripcion } from '../lib/inscripcion';
+import type { Estudiante, OfertaPublica, Preferencias } from '../types';
 
 const ORDINAL = ['1.ª opción', '2.ª opción', '3.ª opción'];
+/** Cada cuánto se vuelven a leer las fechas y se recalcula el estado de la inscripción. */
+const REVISION_MS = 30_000;
 
-export function SeleccionPreferencias({ estudiante }: { estudiante: Estudiante }) {
-  const [oferta, setOferta] = useState<OfertaPublica[]>([]);
-  const [elegidas, setElegidas] = useState<number[]>([]);
-  const [guardadas, setGuardadas] = useState<number[]>([]);
-  const [cargando, setCargando] = useState(true);
+interface Datos {
+  estudiante: Estudiante;
+  oferta: OfertaPublica[];
+}
+
+export function SeleccionPreferencias({ fuente }: { fuente: InscripcionEstudiante }) {
+  // undefined = cargando · null = la cuenta no está vinculada a un estudiante
+  const [datos, setDatos] = useState<Datos | null | undefined>(undefined);
+  const [errorCarga, setErrorCarga] = useState('');
+  const [fechas, setFechas] = useState<FechasInscripcion>({ abre: null, cierra: null });
+  const [ahora, setAhora] = useState(() => new Date());
+  const [elegidas, setElegidas] = useState<Preferencias>([]);
+  const [guardadas, setGuardadas] = useState<Preferencias>([]);
+  const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null);
 
+  // Carga inicial: su fila, su oferta, sus preferencias y las fechas.
   useEffect(() => {
-    Promise.all([
-      repositorio.ofertaParaEstudiante(estudiante.codigo),
-      repositorio.obtenerPreferencias(estudiante.codigo),
-    ]).then(([o, p]) => { setOferta(o); setElegidas(p); setGuardadas(p); setCargando(false); });
-  }, [estudiante.codigo]);
+    let vigente = true;
+    Promise.all([fuente.miEstudiante(), fuente.miOferta(), fuente.misPreferencias(), fuente.misFechas()])
+      .then(([estudiante, oferta, preferencias, f]) => {
+        if (!vigente) return;
+        setDatos(estudiante ? { estudiante, oferta } : null);
+        setElegidas(preferencias);
+        setGuardadas(preferencias);
+        setFechas(f);
+        setAhora(new Date());
+      })
+      .catch((err: Error) => { if (vigente) setErrorCarga(err.message); });
+    return () => { vigente = false; };
+  }, [fuente]);
 
+  // Cada 30 s: vuelve a leer las fechas (coordinación pudo cambiarlas) y recalcula el estado.
+  useEffect(() => {
+    let vigente = true;
+    const id = setInterval(() => {
+      setAhora(new Date());
+      fuente.misFechas()
+        .then((f) => { if (vigente) setFechas(f); })
+        .catch(() => { /* sin conexión: se conservan las fechas anteriores */ });
+    }, REVISION_MS);
+    return () => { vigente = false; clearInterval(id); };
+  }, [fuente]);
+
+  if (errorCarga) return <section className="contenido"><p className="alerta alerta--error" role="alert">{errorCarga}</p></section>;
+  if (datos === undefined) return <section className="contenido"><p className="ayuda">Cargando tus datos…</p></section>;
+  if (datos === null) {
+    return (
+      <section className="contenido">
+        <p className="alerta alerta--aviso">Tu cuenta no está vinculada a un estudiante. Comunícate con coordinación.</p>
+      </section>
+    );
+  }
+
+  const { estudiante, oferta } = datos;
+  const salon = [
+    `Grado ${etiquetaGrado(estudiante.grado)}`,
+    estudiante.grupo && `Grupo ${estudiante.grupo}`,
+    estudiante.jornada && `Jornada ${estudiante.jornada.toLowerCase()}`,
+  ].filter(Boolean).join(' · ');
   const encabezado = (
     <header className="saludo">
-      <p className="eyebrow">Grado {etiquetaGrado(estudiante.grado)} · Grupo {estudiante.grupo} · Jornada {estudiante.jornada.toLowerCase()}</p>
+      <p className="eyebrow">{salon}</p>
       <h1>Hola, {estudiante.nombres}</h1>
     </header>
   );
@@ -43,8 +94,9 @@ export function SeleccionPreferencias({ estudiante }: { estudiante: Estudiante }
     );
   }
 
-  if (cargando) return <section className="contenido">{encabezado}<p className="ayuda">Cargando la oferta…</p></section>;
-
+  const abierta = estadoInscripcion(fechas, ahora) === 'abierta';
+  // Con la inscripción cerrada se muestra lo que quedó guardado, no lo que estaba a medio cambiar.
+  const mostradas = abierta ? elegidas : guardadas;
   const necesarias = Math.min(3, oferta.length);
   const completo = elegidas.length === necesarias;
   const sinCambios = completo && elegidas.join() === guardadas.join();
@@ -64,27 +116,43 @@ export function SeleccionPreferencias({ estudiante }: { estudiante: Estudiante }
     });
   }
   async function guardar() {
+    setGuardando(true);
     try {
-      await repositorio.guardarPreferencias(estudiante.codigo, elegidas);
+      await fuente.guardarMisPreferencias(elegidas);
       setGuardadas(elegidas);
       setMensaje({ tipo: 'exito', texto: '¡Listo! Tus preferencias quedaron registradas. Puedes cambiarlas mientras la inscripción esté abierta.' });
     } catch (err) {
       setMensaje({ tipo: 'error', texto: (err as Error).message });
+      // Por si la rechazó porque la inscripción cerró: se actualiza el estado.
+      fuente.misFechas().then(setFechas).catch(() => {});
+      setAhora(new Date());
+    } finally {
+      setGuardando(false);
     }
   }
 
   return (
     <section className="contenido">
       {encabezado}
-      <p className="instruccion">
-        Toca los Centros de Interés en el orden en que te gustan: el primero que toques será tu <strong>1.ª opción</strong>.
-        {oferta.length === 3 && ' En tu grado hay tres centros: ordénalos todos.'}
+      <p className={`alerta alerta--${abierta ? 'exito' : 'aviso'}`} role="status">
+        <strong>{textoEstado(fechas, ahora)}</strong>
+        {!abierta && <><br />No puedes cambiar tus preferencias porque la inscripción no está abierta.</>}
       </p>
+      {abierta ? (
+        <p className="instruccion">
+          Toca los Centros de Interés en el orden en que te gustan: el primero que toques será tu <strong>1.ª opción</strong>.
+          {oferta.length === 3 && ' En tu grado hay tres centros: ordénalos todos.'}
+        </p>
+      ) : (
+        <p className="instruccion">
+          {guardadas.length > 0 ? 'Estas son las preferencias que registraste:' : 'No registraste preferencias.'}
+        </p>
+      )}
 
       <div className="seleccion">
         <ol className="ranking tarjeta" aria-label="Tus opciones en orden">
           {Array.from({ length: necesarias }, (_, i) => {
-            const id = elegidas[i];
+            const id = mostradas[i];
             return (
               <li key={i} className={id ? 'ranking__item ranking__item--lleno' : 'ranking__item'}>
                 <span className="ranking__numero">{i + 1}</span>
@@ -92,11 +160,11 @@ export function SeleccionPreferencias({ estudiante }: { estudiante: Estudiante }
                   <small>{ORDINAL[i]}</small>
                   {id ? nombreDe(id) : <em>Sin elegir</em>}
                 </span>
-                {id && (
+                {id && abierta && (
                   <span className="ranking__acciones">
-                    <button type="button" aria-label="Subir" disabled={i === 0} onClick={() => mover(i, -1)}>↑</button>
-                    <button type="button" aria-label="Bajar" disabled={i === elegidas.length - 1} onClick={() => mover(i, 1)}>↓</button>
-                    <button type="button" aria-label="Quitar" onClick={() => alternar(id)}>✕</button>
+                    <button type="button" aria-label="Subir" disabled={i === 0 || guardando} onClick={() => mover(i, -1)}>↑</button>
+                    <button type="button" aria-label="Bajar" disabled={i === elegidas.length - 1 || guardando} onClick={() => mover(i, 1)}>↓</button>
+                    <button type="button" aria-label="Quitar" disabled={guardando} onClick={() => alternar(id)}>✕</button>
                   </span>
                 )}
               </li>
@@ -104,19 +172,21 @@ export function SeleccionPreferencias({ estudiante }: { estudiante: Estudiante }
           })}
           <li className="ranking__pie">
             {mensaje && <p className={`alerta alerta--${mensaje.tipo}`} role="status">{mensaje.texto}</p>}
-            <button className="boton boton--primario" disabled={!completo || sinCambios} onClick={guardar}>
-              {sinCambios ? 'Preferencias guardadas' : 'Guardar mis preferencias'}
-            </button>
+            {abierta && (
+              <button className="boton boton--primario" disabled={!completo || sinCambios || guardando} onClick={guardar}>
+                {guardando ? 'Guardando…' : sinCambios ? 'Preferencias guardadas' : 'Guardar mis preferencias'}
+              </button>
+            )}
           </li>
         </ol>
 
-        <div className="opciones">
+        <div className={abierta ? 'opciones' : 'opciones opciones--lectura'}>
           {oferta.length === 0 && <p className="tarjeta vacio">Aún no hay Centros de Interés habilitados para tu grado.</p>}
           {oferta.map((o) => {
-            const posicion = elegidas.indexOf(o.id);
-            const lleno = posicion < 0 && elegidas.length >= necesarias;
+            const posicion = mostradas.indexOf(o.id);
+            const lleno = posicion < 0 && mostradas.length >= necesarias;
             return (
-              <button key={o.id} type="button" disabled={lleno} onClick={() => alternar(o.id)}
+              <button key={o.id} type="button" disabled={!abierta || lleno || guardando} onClick={() => alternar(o.id)}
                 className={posicion >= 0 ? 'centro centro--elegido' : 'centro'} aria-pressed={posicion >= 0}>
                 <span className="centro__linea">{o.lineaFormacion}</span>
                 <span className="centro__nombre">{o.nombre}</span>

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { Login } from './pages/Login';
 import { SeleccionPreferencias } from './pages/SeleccionPreferencias';
 import { AdminOferta } from './pages/AdminOferta';
@@ -6,8 +6,8 @@ import { AdminImportar } from './pages/AdminImportar';
 import { AdminAsignacion } from './pages/AdminAsignacion';
 import { VerificarCodigo } from './pages/VerificarCodigo';
 import { ActivarVerificacion } from './pages/ActivarVerificacion';
-import { BienvenidaEstudiante } from './pages/BienvenidaEstudiante';
 import { repositorio } from './data/repositorio';
+import { inscripcionDemo, inscripcionReal } from './data/inscripcion';
 import {
   alCerrarseLaSesion, cerrarSesion, contarOfertasSupabase, estadoActual, iniciarSesion, revisarConfiguracion,
   type EstadoAcceso,
@@ -33,6 +33,11 @@ export default function App() {
 function AppDemo() {
   const [sesion, setSesion] = useState<Sesion | null>(null);
   const [vista, setVista] = useState<VistaAdmin>('oferta');
+  // En la demo, la identidad del estudiante es el código con el que inició sesión.
+  const fuente = useMemo(
+    () => (sesion?.rol === 'estudiante' ? inscripcionDemo(sesion.estudiante.codigo) : null),
+    [sesion],
+  );
 
   if (!sesion) {
     return <Login demo alEnviar={async (u, c) => setSesion(await repositorio.iniciarSesion(u, c))} />;
@@ -45,8 +50,8 @@ function AppDemo() {
       alSalir={salir}
       pie="Modo demostración · datos ficticios · los cambios se pierden al recargar"
     >
-      {sesion.rol === 'estudiante'
-        ? <SeleccionPreferencias estudiante={sesion.estudiante} />
+      {fuente
+        ? <SeleccionPreferencias fuente={fuente} />
         : <VistaActual vista={vista} />}
     </Marco>
   );
@@ -115,7 +120,7 @@ function AppConectada() {
     case 'estudiante':
       return (
         <Marco alSalir={salir} pie="Inicio de sesión real">
-          <BienvenidaEstudiante />
+          <SeleccionPreferencias fuente={inscripcionReal} />
         </Marco>
       );
     case 'coordinacion':
@@ -124,7 +129,7 @@ function AppConectada() {
         <Marco
           menu={<MenuAdmin vista={vista} alCambiar={setVista} />}
           alSalir={salir}
-          pie="Inicio de sesión real · Estudiantes usa Supabase · Oferta y Asignación aún usan datos ficticios"
+          pie="Inicio de sesión real · Estudiantes e Inscripción usan Supabase · Oferta y Asignación aún usan datos ficticios"
         >
           <IndicadorOfertas />
           <VistaActual vista={vista} />
