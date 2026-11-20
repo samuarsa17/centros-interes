@@ -3,8 +3,10 @@
    - Verde principal #007A40 (hover #006B38): botones, títulos, menú, enlaces.
    - Verde del escudo #00A859: SOLO decorativo, sin texto encima (contraste 3,1:1).
    - Rojo #C4161C: SOLO errores. "Pendiente", "Borrador" y "Por definir" usan ámbar.
-   Todo texto cumple al menos 4,5:1 (WCAG AA) con su fondo. */
+   Todo texto cumple al menos 4,5:1 (WCAG AA) con su fondo.
+   Solo modo claro: la app se ve igual aunque el equipo esté en modo oscuro (color-scheme: light). */
 :root {
+  color-scheme: light;
   --fondo: #ffffff;
   --superficie: #ffffff;
   --texto: #1a1a1a;
@@ -24,7 +26,7 @@
   --neutro-claro: #efefef;
   --sobre-primario: #ffffff;
   --velo-modal: rgb(0 0 0 / .45);
-  /* Tarjetas de cuenta para imprimir: siempre en papel blanco, también en modo oscuro. */
+  /* Tarjetas de cuenta para imprimir: papel blanco y tinta oscura. */
   --papel: #ffffff;
   --tinta: #111111;
   --tinta-media: #333333;
@@ -38,24 +40,6 @@
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
-/* Modo oscuro: los mismos colores del escudo, aclarados para fondo oscuro (también ≥ 4,5:1). */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --fondo: #0f1712; --superficie: #17211b; --texto: #e8eeea; --sutil: #a3b0a8; --borde: #2c3831;
-    --primario: #4cc38a; --primario-hover: #6bd3a0; --primario-claro: #183026; --verde-escudo: #00a859;
-    --aviso: #e2b24c; --aviso-claro: #352c15; --exito: #4cc38a; --exito-claro: #183026;
-    --error: #f28b8b; --error-claro: #3b1f1f; --neutro: #d0d6d2; --neutro-claro: #2a332e;
-    --sobre-primario: #0b1410; --velo-modal: rgb(0 0 0 / .6); color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --fondo: #0f1712; --superficie: #17211b; --texto: #e8eeea; --sutil: #a3b0a8; --borde: #2c3831;
-  --primario: #4cc38a; --primario-hover: #6bd3a0; --primario-claro: #183026; --verde-escudo: #00a859;
-  --aviso: #e2b24c; --aviso-claro: #352c15; --exito: #4cc38a; --exito-claro: #183026;
-  --error: #f28b8b; --error-claro: #3b1f1f; --neutro: #d0d6d2; --neutro-claro: #2a332e;
-  --sobre-primario: #0b1410; --velo-modal: rgb(0 0 0 / .6); color-scheme: dark;
-}
-
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--fondo); color: var(--texto); }
 h1, h2 { line-height: 1.2; margin: 0 0 .5rem; letter-spacing: -0.01em; }
