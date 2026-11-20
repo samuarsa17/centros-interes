@@ -136,6 +136,24 @@ export interface CambioHistorial {
   detalle: string | null;
 }
 
+export type TipoEventoPropuesta = 'generada' | 'aprobada' | 'reabierta';
+
+/** Una línea del historial de la propuesta. Equivale a la tabla assignment_run_events (solo lectura). */
+export interface EventoPropuesta {
+  id: number;
+  /** Corrida (assignment_runs.id); null si la corrida ya no existe. */
+  corrida: number | null;
+  evento: TipoEventoPropuesta;
+  /** Motivo escrito por coordinación (reaperturas). */
+  motivo: string | null;
+  /** En las generaciones: semilla y reparto proporcional; null si la corrida ya no existe. */
+  detalle: string | null;
+  /** "Tú" o "Coordinación". */
+  usuario: string;
+  /** ISO 8601 (UTC). */
+  fecha: string;
+}
+
 /** Todo lo que usa la pantalla "Asignación" (y sus reportes), del año escolar activo. */
 export interface DatosAsignacion {
   /** Estudiantes ACTIVOS del año. */
@@ -146,8 +164,10 @@ export interface DatosAsignacion {
   /** Salones de preescolar con el centro elegido para la próxima generación. */
   salones: AsignacionGrupo[];
   propuesta: Propuesta | null;
-  /** Del más reciente al más antiguo. */
+  /** Ajustes manuales, del más reciente al más antiguo. */
   historial: CambioHistorial[];
+  /** Historial de la propuesta (generada, aprobada, reabierta), del más reciente al más antiguo. */
+  eventos: EventoPropuesta[];
 }
 
 export type Sesion =

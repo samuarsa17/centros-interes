@@ -1,6 +1,7 @@
 // Capa de datos de la ASIGNACIÓN (pantalla "Asignación" y sus reportes). Solo coordinación.
 // - Modo real: Supabase. Lee del año activo y escribe SOLO con las funciones de la base de datos
 //   guardar_propuesta, ajustar_asignacion, aprobar_propuesta y reabrir_propuesta (exigen aal2).
+//   El historial de la propuesta (assignment_run_events) lo escribe un trigger: la app SOLO lo lee.
 // - Modo demostración: delega en RepositorioSimulado (datos ficticios en memoria).
 // Las pantallas nunca importan Supabase: usan `asignacion`.
 
@@ -10,8 +11,8 @@ import { validarAjuste } from '../lib/ajustes';
 import type { ResultadoAsignacion } from '../lib/asignacion';
 import { centrosDesdePropuesta, errorCentroSalon, salonesPreescolar } from '../lib/preescolar';
 import {
-  aJsonPropuesta, historialDesdeFilas, propuestaDesdeFilas,
-  type FilaAsignacion, type FilaCorrida, type FilaHistorial,
+  aJsonPropuesta, eventosDesdeFilas, historialDesdeFilas, propuestaDesdeFilas,
+  type FilaAsignacion, type FilaCorrida, type FilaEvento, type FilaHistorial,
 } from '../lib/propuesta';
 import { leerAnoActivo } from './anoEscolar';
 import { claveSalon } from './grados';
@@ -19,7 +20,9 @@ import { estudiantes as repoEstudiantes } from './estudiantes';
 import { leerOfertaSupabase } from './oferta';
 import { leerTodo } from './paginas';
 import { repositorio } from './repositorio';
-import type { DatosAsignacion, Estudiante, Preferencias, Propuesta, Salon } from '../types';
+import type {
+  DatosAsignacion, Estudiante, EventoPropuesta, Preferencias, Propuesta, Salon, TipoEventoPropuesta,
+} from '../types';
 
 export type { DatosAsignacion };
 
@@ -32,6 +35,8 @@ export interface RepositorioAsignacion {
   ajustar(codigo: string, ofertaId: number, motivo: string): Promise<void>;
   aprobar(): Promise<void>;
   reabrir(motivo: string): Promise<void>;
+  /** Historial de la propuesta del año activo (generada, aprobada, reabierta), del más reciente al más antiguo. */
+  listarEventosPropuesta(): Promise<EventoPropuesta[]>;
   /** SOLO DEMOSTRACIÓN: preferencias ficticias para quienes no tengan. */
   generarPreferenciasPrueba?(): Promise<number>;
 }
@@ -40,6 +45,15 @@ export interface RepositorioAsignacion {
 
 const COLUMNAS_CORRIDA =
   'id, seed, proportional_by_group, status, created_by, created_at, approved_by, approved_at, reopened_by, reopened_at, reopen_reason';
+
+/** Filas de assignment_run_events del año, de la más reciente a la más antigua (solo lectura; RLS exige aal2). */
+function leerEventos(anoId: number): Promise<FilaEvento[]> {
+  return leerTodo<FilaEvento>((d, h) => obtenerSupabase().from('assignment_run_events')
+    .select('id, run_id, event, reason, created_by, created_at')
+    .eq('school_year_id', anoId)
+    .order('created_at', { ascending: false }).order('id', { ascending: false })
+    .range(d, h), 'el historial de la propuesta');
+}
 
 class AsignacionSupabase implements RepositorioAsignacion {
   /** Lo último que se cargó: lo usan las validaciones previas y la conversión de códigos a ids. */
@@ -68,7 +82,7 @@ class AsignacionSupabase implements RepositorioAsignacion {
       .filter((e) => e.activo)
       .map(({ codigo, apellidos, nombres, grado, grupo, jornada }) => ({ codigo, apellidos, nombres, grado, grupo, jornada }));
 
-    const [filasPreferencias, corridas, filasAsignaciones, filasHistorial] = await Promise.all([
+    const [filasPreferencias, corridas, filasAsignaciones, filasHistorial, filasEventos] = await Promise.all([
       leerTodo<{ student_id: number; offering_id: number }>((d, h) => sb.from('student_preferences')
         .select('student_id, offering_id, preference_rank, students!inner(school_year_id)')
         .eq('students.school_year_id', ano.id)
@@ -83,6 +97,7 @@ class AsignacionSupabase implements RepositorioAsignacion {
         .select('id, student_id, previous_offering_id, new_offering_id, change_reason, changed_at, changed_by, students!inner(school_year_id)')
         .eq('students.school_year_id', ano.id)
         .order('id').range(d, h), 'el historial'),
+      leerEventos(ano.id),
     ]);
 
     const preferencias: Record<string, Preferencias> = {};
@@ -111,7 +126,8 @@ class AsignacionSupabase implements RepositorioAsignacion {
       preferencias,
       salones: salonesPreescolar(activos, this.centroPorSalon),
       propuesta,
-      historial: historialDesdeFilas(corridas, filasHistorial, codigoPorId, yo),
+      historial: historialDesdeFilas(filasHistorial, codigoPorId, yo),
+      eventos: eventosDesdeFilas(filasEventos, corridas, yo),
     };
     return this.ultimo;
   }
@@ -158,6 +174,18 @@ class AsignacionSupabase implements RepositorioAsignacion {
     if (error) throw new Error(mensajeErrorBD(error));
   }
 
+  async listarEventosPropuesta(): Promise<EventoPropuesta[]> {
+    const sb = obtenerSupabase();
+    const ano = await leerAnoActivo();
+    const [filas, corridas, sesion] = await Promise.all([
+      leerEventos(ano.id),
+      leerTodo<FilaCorrida>((d, h) => sb.from('assignment_runs').select(COLUMNAS_CORRIDA)
+        .eq('school_year_id', ano.id).order('id').range(d, h), 'las propuestas'),
+      sb.auth.getSession(),
+    ]);
+    return eventosDesdeFilas(filas, corridas, sesion.data.session?.user.id ?? null);
+  }
+
   async aprobar(): Promise<void> {
     if (this.corridaActual === null) throw new Error('No hay propuesta para aprobar.');
     const { error } = await obtenerSupabase().rpc('aprobar_propuesta', { p_corrida: this.corridaActual });
@@ -173,17 +201,38 @@ class AsignacionSupabase implements RepositorioAsignacion {
 
 // ── Demostración (datos simulados) ───────────────────────────────────────────
 
+/** En la demo, el historial simulado trae juntos los ajustes y lo de la propuesta. */
+const EVENTO_DEMO: Partial<Record<string, TipoEventoPropuesta>> = {
+  generacion: 'generada', aprobacion: 'aprobada', reapertura: 'reabierta',
+};
+
 class AsignacionSimulada implements RepositorioAsignacion {
   async cargar(): Promise<DatosAsignacion> {
-    const [estudiantes, oferta, preferencias, salones, propuesta, historial] = await Promise.all([
+    const [estudiantes, oferta, preferencias, salones, propuesta, historial, eventos] = await Promise.all([
       repositorio.listarEstudiantes(),
       repositorio.listarOferta(),
       repositorio.listarPreferencias(),
       repositorio.listarAsignacionesPreescolar(),
       repositorio.obtenerPropuesta(),
       repositorio.listarHistorial(),
+      this.listarEventosPropuesta(),
     ]);
-    return { estudiantes, oferta, preferencias, salones, propuesta, historial };
+    return {
+      estudiantes, oferta, preferencias, salones, propuesta, eventos,
+      historial: historial.filter((c) => c.tipo === 'ajuste'),
+    };
+  }
+  async listarEventosPropuesta(): Promise<EventoPropuesta[]> {
+    const historial = await repositorio.listarHistorial(); // ya viene del más reciente al más antiguo
+    return historial.flatMap((c): EventoPropuesta[] => {
+      const evento = EVENTO_DEMO[c.tipo];
+      if (!evento) return [];
+      return [{
+        id: c.id, corrida: null, evento, usuario: c.usuario, fecha: c.fecha,
+        motivo: evento === 'reabierta' ? c.motivo : null,
+        detalle: evento === 'generada' ? c.detalle : null,
+      }];
+    });
   }
   elegirCentroSalon(salon: Salon, ofertaId: number | null) { return repositorio.guardarAsignacionPreescolar(salon, ofertaId); }
   async guardarPropuesta(resultado: ResultadoAsignacion) { await repositorio.guardarPropuesta(resultado); }

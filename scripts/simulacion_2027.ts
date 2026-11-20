@@ -154,7 +154,7 @@ async function prepararEscenario(clave: 'A' | 'B', estudiantes: Estudiante[]): P
   return {
     clave,
     nombre: clave === 'A' ? 'Escenario A — oferta actual' : 'Escenario B — hipotético: centros "por definir" activos',
-    datos: { estudiantes: lista, oferta: ofertaFinal, preferencias, salones: salonesFinal, propuesta: null, historial: [] },
+    datos: { estudiantes: lista, oferta: ofertaFinal, preferencias, salones: salonesFinal, propuesta: null, historial: [], eventos: [] },
     avisos,
   };
 }

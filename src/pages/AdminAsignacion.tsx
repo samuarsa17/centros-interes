@@ -15,6 +15,7 @@ import { Buscador } from './asignacion/Buscador';
 import { Pendientes } from './asignacion/Pendientes';
 import { PanelAjuste } from './asignacion/PanelAjuste';
 import { Historial } from './asignacion/Historial';
+import { HistorialPropuesta } from './asignacion/HistorialPropuesta';
 import { Reportes } from './asignacion/Reportes';
 
 export function AdminAsignacion() {
@@ -256,6 +257,8 @@ export function AdminAsignacion() {
       )}
 
       <Reportes datos={datos} />
+
+      <HistorialPropuesta datos={datos} />
 
       <Historial datos={datos} />
     </section>

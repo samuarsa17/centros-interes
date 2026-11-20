@@ -173,6 +173,10 @@ fieldset.propuesta__controles:disabled { opacity: .6; }
 .chip--cambio-aprobacion { background: var(--exito-claro); color: var(--exito); }
 .chip--cambio-reapertura { background: var(--aviso-claro); color: var(--aviso); }
 .chip--cambio-generacion, .chip--origen-preescolar { background: var(--borde); color: var(--texto); }
+/* Historial de la propuesta: aprobada = verde, reabierta = ámbar, generada = gris (contraste ≥ 4,8:1) */
+.chip--evento-aprobada { background: var(--exito-claro); color: var(--exito); }
+.chip--evento-reabierta { background: var(--aviso-claro); color: var(--aviso); }
+.chip--evento-generada { background: var(--neutro-claro); color: var(--neutro); }
 
 /* Buscador y ajustes */
 .resultados { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .75rem; }

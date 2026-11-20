@@ -2,7 +2,9 @@
 // assignment_history). Funciones puras, sin Supabase: las prueba Vitest (src/lib/propuesta.test.ts).
 
 import type { MotivoPendiente, ResultadoAsignacion } from './asignacion';
-import type { AsignacionPropuesta, CambioHistorial, OrigenAsignacion, Propuesta } from '../types';
+import type {
+  AsignacionPropuesta, CambioHistorial, EventoPropuesta, OrigenAsignacion, Propuesta, TipoEventoPropuesta,
+} from '../types';
 
 // ── App → base de datos (jsonb de guardar_propuesta) ─────────────────────────
 
@@ -149,42 +151,17 @@ export function propuestaDesdeFilas(
 }
 
 /**
- * Historial completo, del más reciente al más antiguo:
- * - generaciones, aprobaciones y reaperturas (de assignment_runs);
- * - ajustes (de assignment_history, que llena el trigger log_assignment_change).
- * Nota: cada corrida guarda solo su ÚLTIMA aprobación y su ÚLTIMA reapertura (pendiente en CLAUDE.md).
+ * Historial de AJUSTES manuales (de assignment_history, que llena el trigger log_assignment_change),
+ * del más reciente al más antiguo. Lo de la propuesta (generada, aprobada, reabierta) va aparte:
+ * ver eventosDesdeFilas.
  */
 export function historialDesdeFilas(
-  corridas: readonly FilaCorrida[],
   cambios: readonly FilaHistorial[],
   codigoPorId: ReadonlyMap<number, string>,
   yo: string | null,
 ): CambioHistorial[] {
-  const lista: CambioHistorial[] = [];
-  const vacio = { codigo: null, ofertaAnteriorId: null, ofertaNuevaId: null, motivo: null, detalle: null };
-
-  for (const r of corridas) {
-    // Ids negativos para no chocar con los ids de assignment_history.
-    lista.push({
-      ...vacio, id: -(r.id * 10 + 1), fecha: r.created_at, usuario: nombreUsuario(r.created_by, yo), tipo: 'generacion',
-      detalle: `Corrida n.º ${r.id} · Semilla ${r.seed} · reparto proporcional: ${r.proportional_by_group ? 'sí' : 'no'}`,
-    });
-    if (r.approved_at) {
-      lista.push({
-        ...vacio, id: -(r.id * 10 + 2), fecha: r.approved_at, usuario: nombreUsuario(r.approved_by, yo), tipo: 'aprobacion',
-        detalle: `Corrida n.º ${r.id}`,
-      });
-    }
-    if (r.reopened_at) {
-      lista.push({
-        ...vacio, id: -(r.id * 10 + 3), fecha: r.reopened_at, usuario: nombreUsuario(r.reopened_by, yo), tipo: 'reapertura',
-        motivo: r.reopen_reason, detalle: `Corrida n.º ${r.id}`,
-      });
-    }
-  }
-
-  for (const c of cambios) {
-    lista.push({
+  return cambios
+    .map((c): CambioHistorial => ({
       id: c.id,
       fecha: c.changed_at,
       usuario: nombreUsuario(c.changed_by, yo),
@@ -194,8 +171,51 @@ export function historialDesdeFilas(
       ofertaNuevaId: c.new_offering_id,
       motivo: c.change_reason,
       detalle: null,
-    });
-  }
+    }))
+    .sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha) || b.id - a.id);
+}
 
-  return lista.sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha) || b.id - a.id);
+/** Fila de assignment_run_events (la escribe el trigger log_assignment_run_event; la app solo la lee). */
+export interface FilaEvento {
+  id: number;
+  run_id: number | null;
+  event: string;
+  reason: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+const EVENTOS: readonly TipoEventoPropuesta[] = ['generada', 'aprobada', 'reabierta'];
+
+/** Texto de una generación: "Semilla 123 · reparto proporcional: sí". */
+export function detalleGeneracion(semilla: number, proporcional: boolean): string {
+  return `Semilla ${semilla} · reparto proporcional: ${proporcional ? 'sí' : 'no'}`;
+}
+
+/**
+ * Historial de la propuesta, del más reciente al más antiguo.
+ * En las generaciones, la semilla y el reparto salen de la corrida; si la corrida ya no existe, detalle = null.
+ * Se descarta cualquier evento con un valor desconocido.
+ */
+export function eventosDesdeFilas(
+  filas: readonly FilaEvento[],
+  corridas: readonly Pick<FilaCorrida, 'id' | 'seed' | 'proportional_by_group'>[],
+  yo: string | null,
+): EventoPropuesta[] {
+  const corridaPor = new Map(corridas.map((r) => [r.id, r]));
+  return filas
+    .filter((f) => EVENTOS.includes(f.event as TipoEventoPropuesta))
+    .map((f): EventoPropuesta => {
+      const corrida = f.run_id === null ? undefined : corridaPor.get(f.run_id);
+      return {
+        id: f.id,
+        corrida: f.run_id,
+        evento: f.event as TipoEventoPropuesta,
+        motivo: f.reason,
+        detalle: f.event === 'generada' && corrida ? detalleGeneracion(Number(corrida.seed), corrida.proportional_by_group) : null,
+        usuario: nombreUsuario(f.created_by, yo),
+        fecha: f.created_at,
+      };
+    })
+    .sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha) || b.id - a.id);
 }

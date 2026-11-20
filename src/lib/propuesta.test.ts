@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { asignar, type ResultadoAsignacion } from './asignacion';
 import {
-  aJsonPropuesta, asignacionDesdeFila, esMotivoPendiente, historialDesdeFilas, nombreUsuario, propuestaDesdeFilas,
-  type FilaAsignacion, type FilaCorrida, type FilaHistorial,
+  aJsonPropuesta, asignacionDesdeFila, esMotivoPendiente, eventosDesdeFilas, historialDesdeFilas, nombreUsuario, propuestaDesdeFilas,
+  type FilaAsignacion, type FilaCorrida, type FilaEvento, type FilaHistorial,
 } from './propuesta';
 
 const ids = new Map([['A', 1], ['B', 2], ['C', 3], ['D', 4], ['P', 5], ['Q', 6]]);
@@ -129,30 +129,53 @@ describe('de la base de datos a la app', () => {
   });
 });
 
-describe('historialDesdeFilas', () => {
-  const corridas: FilaCorrida[] = [
-    { ...corrida, id: 1, created_at: '2026-11-20T10:00:00+00:00', approved_by: 'otra', approved_at: '2026-11-20T11:00:00+00:00',
-      status: 'draft', reopened_by: 'yo', reopened_at: '2026-11-20T12:00:00+00:00', reopen_reason: 'Faltaba un salón' },
-    { ...corrida, id: 2, created_at: '2026-11-20T13:00:00+00:00', proportional_by_group: false },
+describe('historialDesdeFilas (solo ajustes manuales)', () => {
+  const cambios: FilaHistorial[] = [
+    { id: 7, student_id: 2, previous_offering_id: null, new_offering_id: 11, change_reason: 'Cambio por salud',
+      changed_at: '2026-11-20T14:00:00+00:00', changed_by: 'yo' },
+    { id: 8, student_id: 1, previous_offering_id: 10, new_offering_id: 12, change_reason: 'Pidió cambio',
+      changed_at: '2026-11-20T15:00:00+00:00', changed_by: 'otra' },
   ];
-  const cambios: FilaHistorial[] = [{
-    id: 7, student_id: 2, previous_offering_id: null, new_offering_id: 11, change_reason: 'Cambio por salud',
-    changed_at: '2026-11-20T14:00:00+00:00', changed_by: 'yo',
-  }];
-  const h = historialDesdeFilas(corridas, cambios, codigos, 'yo');
+  const h = historialDesdeFilas(cambios, codigos, 'yo');
 
-  it('une ajustes, generaciones, aprobaciones y reaperturas, del más reciente al más antiguo', () => {
-    expect(h.map((c) => c.tipo)).toEqual(['ajuste', 'generacion', 'reapertura', 'aprobacion', 'generacion']);
+  it('todo es ajuste, del más reciente al más antiguo', () => {
+    expect(h.map((c) => [c.tipo, c.id])).toEqual([['ajuste', 8], ['ajuste', 7]]);
   });
-  it('quién: "Tú" o "Coordinación"', () => {
-    expect(h.map((c) => c.usuario)).toEqual(['Tú', 'Tú', 'Tú', 'Coordinación', 'Tú']);
+  it('estudiante, cambio, motivo y quién', () => {
+    expect(h[1]).toMatchObject({ codigo: 'B', ofertaAnteriorId: null, ofertaNuevaId: 11, motivo: 'Cambio por salud', usuario: 'Tú' });
+    expect(h[0]).toMatchObject({ codigo: 'A', usuario: 'Coordinación' });
   });
-  it('detalles y motivos', () => {
-    expect(h[0]).toMatchObject({ codigo: 'B', ofertaAnteriorId: null, ofertaNuevaId: 11, motivo: 'Cambio por salud' });
-    expect(h[1].detalle).toBe('Corrida n.º 2 · Semilla 12345 · reparto proporcional: no');
-    expect(h[2]).toMatchObject({ motivo: 'Faltaba un salón', detalle: 'Corrida n.º 1' });
+});
+
+describe('eventosDesdeFilas (historial de la propuesta)', () => {
+  const corridas = [{ id: 1, seed: 999, proportional_by_group: true }, { id: 2, seed: 12345, proportional_by_group: false }];
+  const filas: FilaEvento[] = [
+    { id: 1, run_id: 1, event: 'generada', reason: null, created_by: 'yo', created_at: '2026-11-20T10:00:00+00:00' },
+    { id: 2, run_id: 1, event: 'aprobada', reason: null, created_by: 'otra', created_at: '2026-11-20T11:00:00+00:00' },
+    { id: 3, run_id: 1, event: 'reabierta', reason: 'Faltaba un salón', created_by: 'yo', created_at: '2026-11-20T12:00:00+00:00' },
+    { id: 4, run_id: 1, event: 'aprobada', reason: null, created_by: 'yo', created_at: '2026-11-20T12:30:00+00:00' },
+    { id: 5, run_id: 2, event: 'generada', reason: null, created_by: 'yo', created_at: '2026-11-20T13:00:00+00:00' },
+    { id: 6, run_id: null, event: 'generada', reason: null, created_by: null, created_at: '2026-11-19T09:00:00+00:00' },
+    { id: 7, run_id: 2, event: 'borrada', reason: null, created_by: 'yo', created_at: '2026-11-20T14:00:00+00:00' },
+  ];
+  const e = eventosDesdeFilas(filas, corridas, 'yo');
+
+  it('conserva TODAS las aprobaciones y reaperturas, del más reciente al más antiguo', () => {
+    expect(e.map((x) => [x.id, x.evento])).toEqual([
+      [5, 'generada'], [4, 'aprobada'], [3, 'reabierta'], [2, 'aprobada'], [1, 'generada'], [6, 'generada'],
+    ]);
   });
-  it('ids sin repetir (los de las corridas son negativos)', () => {
-    expect(new Set(h.map((c) => c.id)).size).toBe(h.length);
+  it('descarta eventos desconocidos', () => {
+    expect(e.some((x) => x.id === 7)).toBe(false);
+  });
+  it('generada: semilla y reparto de su corrida; sin corrida, detalle vacío', () => {
+    expect(e.find((x) => x.id === 5)!.detalle).toBe('Semilla 12345 · reparto proporcional: no');
+    expect(e.find((x) => x.id === 1)!.detalle).toBe('Semilla 999 · reparto proporcional: sí');
+    expect(e.find((x) => x.id === 6)).toMatchObject({ corrida: null, detalle: null, usuario: 'Coordinación' });
+    expect(e.find((x) => x.id === 2)!.detalle).toBeNull(); // solo las generaciones llevan detalle
+  });
+  it('motivo de la reapertura y quién', () => {
+    expect(e.find((x) => x.id === 3)).toMatchObject({ motivo: 'Faltaba un salón', usuario: 'Tú' });
+    expect(e.find((x) => x.id === 2)).toMatchObject({ motivo: null, usuario: 'Coordinación' });
   });
 });

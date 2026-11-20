@@ -1,4 +1,5 @@
-// Historial de cambios: generaciones, ajustes, aprobaciones y reaperturas.
+// Historial de ajustes: solo los ajustes manuales (assignment_history).
+// Lo de la propuesta (generada, aprobada, reabierta) está en HistorialPropuesta.
 
 import type { TipoCambio } from '../../types';
 import { fechaHora, nombreCentro, type Datos } from './comun';
@@ -12,12 +13,13 @@ const TIPOS: Record<TipoCambio, string> = {
 
 export function Historial({ datos }: { datos: Datos }) {
   const estudiantePor = new Map(datos.estudiantes.map((e) => [e.codigo, e]));
+  const ajustes = datos.historial.filter((c) => c.tipo === 'ajuste');
 
   return (
     <div className="tarjeta">
-      <h2>Historial de cambios ({datos.historial.length})</h2>
-      {datos.historial.length === 0 ? (
-        <p className="vacio">Todavía no hay cambios registrados.</p>
+      <h2>Historial de ajustes ({ajustes.length})</h2>
+      {ajustes.length === 0 ? (
+        <p className="vacio">Todavía no hay ajustes manuales.</p>
       ) : (
         <div className="tabla-envoltura">
           <table className="tabla">
@@ -25,7 +27,7 @@ export function Historial({ datos }: { datos: Datos }) {
               <tr><th>Fecha y hora</th><th>Quién</th><th>Tipo</th><th>Estudiante</th><th>Cambio</th><th>Motivo / detalle</th></tr>
             </thead>
             <tbody>
-              {datos.historial.map((c) => {
+              {ajustes.map((c) => {
                 const e = c.codigo ? estudiantePor.get(c.codigo) : undefined;
                 return (
                   <tr key={c.id}>
