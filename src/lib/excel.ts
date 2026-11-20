@@ -4,6 +4,7 @@
 import type { Estudiante } from '../types';
 import { normalizarGrado, normalizarJornada } from '../data/grados';
 import { descargarArchivo, TIPO_XLSX } from './descarga';
+import { motivoCodigoInvalido } from '../../supabase/functions/_shared/cuentas.ts';
 
 export interface FilaConError {
   fila: number; // número de fila en el Excel
@@ -101,6 +102,9 @@ export async function leerExcelEstudiantes(
 
     const codigo = datos.codigo.toUpperCase();
     if (codigo) {
+      // El código debe poder convertirse en cuenta (misma regla que la Edge Function crear-cuentas).
+      const motivo = motivoCodigoInvalido(codigo);
+      if (motivo) errores.push(`Código "${codigo}" no válido: ${motivo}`);
       if (vistosEnArchivo.has(codigo)) errores.push(`Código repetido (también en la fila ${vistosEnArchivo.get(codigo)})`);
       else vistosEnArchivo.set(codigo, r);
       if (codigosExistentes.has(codigo)) errores.push('Este código ya está cargado en el sistema');

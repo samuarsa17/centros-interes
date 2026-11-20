@@ -42,6 +42,25 @@ export interface Estudiante {
   jornada: Jornada;
 }
 
+/** Estudiante guardado (en Supabase o en la demo), con su id y si ya tiene cuenta. */
+export interface EstudianteRegistrado extends Estudiante {
+  id: number;
+  activo: boolean;
+  conCuenta: boolean;
+}
+
+/** Resultado por estudiante de crear-cuentas (y de la simulación de la demo). */
+export interface ResultadoCuenta {
+  id: number;
+  codigo: string | null;
+  apellidos: string | null;
+  nombres: string | null;
+  grupo: string | null;
+  resultado: 'creada' | 'omitida' | 'error';
+  contrasena?: string;
+  error?: string;
+}
+
 /** Preferencias de un estudiante: ids de oferta en orden (posición 0 = opción 1). */
 export type Preferencias = number[];
 

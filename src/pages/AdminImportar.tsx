@@ -1,27 +1,68 @@
-// Importación de estudiantes desde Excel: leer → validar → revisar → confirmar.
+// Estudiantes de coordinación: importación desde Excel, lista por salón, creación de cuentas
+// (con tarjetas imprimibles) y restablecimiento de contraseñas. Solo usa la capa de datos `estudiantes`.
 
-import { useEffect, useState, type ChangeEvent } from 'react';
-import { repositorio } from '../data/repositorio';
-import { GRADOS, etiquetaGrado } from '../data/grados';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { estudiantes, type ResultadoGuardado } from '../data/estudiantes';
+import { GRADOS, esPreescolar, etiquetaGrado } from '../data/grados';
 import { descargarPlantilla, leerExcelEstudiantes, type ResultadoImportacion } from '../lib/excel';
-import type { Estudiante } from '../types';
+import {
+  agruparPorSalon, armarTarjetas, crearEnLotes, descripcionSalon, type Tarjeta,
+} from '../lib/creacionCuentas';
+import { TarjetasCuentas } from './TarjetasCuentas';
+import type { Estudiante, EstudianteRegistrado, ResultadoCuenta } from '../types';
+
+interface VistaTarjetas {
+  titulo: string;
+  tarjetas: Tarjeta[];
+  resultados: ResultadoCuenta[];
+  pendientes?: number;
+  error?: string;
+}
+
+type Aviso = { tipo: 'exito' | 'error' | 'aviso'; texto: string };
 
 export function AdminImportar() {
-  const [estudiantes, setEstudiantes] = useState<Estudiante[]>([]);
+  const [lista, setLista] = useState<EstudianteRegistrado[]>([]);
+  const [errorCarga, setErrorCarga] = useState('');
   const [resultado, setResultado] = useState<ResultadoImportacion | null>(null);
   const [archivo, setArchivo] = useState('');
   const [leyendo, setLeyendo] = useState(false);
-  const [aviso, setAviso] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null);
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const [guardado, setGuardado] = useState<ResultadoGuardado | null>(null);
+  const [ocupado, setOcupado] = useState('');
+  const [aRestablecer, setARestablecer] = useState<EstudianteRegistrado | null>(null);
+  const [vistaTarjetas, setVistaTarjetas] = useState<VistaTarjetas | null>(null);
 
-  useEffect(() => { repositorio.listarEstudiantes().then(setEstudiantes); }, []);
+  const recargar = useCallback(async () => {
+    try {
+      setLista(await estudiantes.listar());
+      setErrorCarga('');
+    } catch (err) {
+      setErrorCarga((err as Error).message);
+    }
+  }, []);
+
+  // Carga inicial (después de cada operación se usa recargar()).
+  useEffect(() => {
+    let vigente = true;
+    estudiantes.listar()
+      .then((l) => { if (vigente) setLista(l); })
+      .catch((err: Error) => { if (vigente) setErrorCarga(err.message); });
+    return () => { vigente = false; };
+  }, []);
+
+  const salones = useMemo(() => agruparPorSalon(lista), [lista]);
+  const porId = useMemo(() => new Map(lista.map((e) => [e.id, e])), [lista]);
+  const todosSinCuenta = useMemo(() => salones.flatMap((s) => s.sinCuenta), [salones]);
 
   async function alSeleccionar(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     e.target.value = ''; // permite volver a elegir el mismo archivo
     if (!f) return;
-    setAviso(null); setResultado(null); setArchivo(f.name); setLeyendo(true);
+    setAviso(null); setGuardado(null); setResultado(null); setArchivo(f.name); setLeyendo(true);
     try {
-      setResultado(await leerExcelEstudiantes(f, new Set(estudiantes.map((x) => x.codigo))));
+      // Los códigos del año activo, en mayúsculas como los deja el Excel, para marcar repetidos.
+      setResultado(await leerExcelEstudiantes(f, new Set(lista.map((x) => x.codigo.toUpperCase()))));
     } catch {
       setAviso({ tipo: 'error', texto: 'No se pudo leer el archivo. Verifica que sea un Excel (.xlsx).' });
     } finally {
@@ -31,26 +72,70 @@ export function AdminImportar() {
 
   async function confirmar() {
     if (!resultado) return;
-    const n = await repositorio.importarEstudiantes(resultado.validos);
-    setEstudiantes(await repositorio.listarEstudiantes());
-    setResultado(null);
-    setAviso({ tipo: 'exito', texto: `Se importaron ${n} estudiantes.` });
+    setOcupado('Guardando estudiantes…');
+    try {
+      const g = await estudiantes.importar(resultado.validos);
+      setResultado(null);
+      setGuardado(g);
+      setAviso({
+        tipo: g.repetidos.length ? 'aviso' : 'exito',
+        texto: `Se importaron ${g.insertados} estudiantes.` + (g.repetidos.length ? ` ${g.repetidos.length} no se guardaron porque su código ya estaba cargado.` : ''),
+      });
+    } catch (err) {
+      setAviso({ tipo: 'error', texto: (err as Error).message });
+    } finally {
+      setOcupado('');
+      await recargar();
+    }
   }
 
-  const porGrado = GRADOS.map((g) => ({ ...g, n: estudiantes.filter((e) => e.grado === g.codigo).length }))
-    .filter((g) => g.n > 0);
+  async function crearCuentas(ids: number[], titulo: string) {
+    if (ids.length === 0) return;
+    setAviso(null);
+    const r = await crearEnLotes(
+      ids,
+      (lote) => estudiantes.crearCuentas(lote),
+      (i, n) => setOcupado(n > 1 ? `Creando cuentas: lote ${i} de ${n}…` : 'Creando cuentas…'),
+    );
+    setOcupado('');
+    // Las tarjetas se arman con la lista ANTERIOR (tiene grado y jornada); luego se recarga.
+    setVistaTarjetas({
+      titulo, tarjetas: armarTarjetas(r.resultados, porId), resultados: r.resultados,
+      pendientes: r.pendientes.length, error: r.error,
+    });
+    await recargar();
+  }
+
+  async function restablecer(e: EstudianteRegistrado) {
+    setARestablecer(null);
+    setAviso(null);
+    setOcupado('Restableciendo contraseña…');
+    try {
+      const r = await estudiantes.restablecerContrasena(e.id);
+      setVistaTarjetas({ titulo: `Contraseña nueva de ${e.nombres} ${e.apellidos}`, tarjetas: armarTarjetas([r], porId), resultados: [] });
+    } catch (err) {
+      setAviso({ tipo: 'error', texto: (err as Error).message });
+    } finally {
+      setOcupado('');
+    }
+  }
+
+  const porGrado = GRADOS.map((g) => ({ ...g, n: lista.filter((e) => e.grado === g.codigo).length })).filter((g) => g.n > 0);
+  const conCuenta = lista.filter((e) => e.conCuenta).length;
 
   return (
     <section className="contenido">
       <header className="cabecera">
         <div>
           <p className="eyebrow">Coordinación</p>
-          <h1>Importar estudiantes</h1>
+          <h1>Estudiantes y cuentas</h1>
         </div>
         {import.meta.env.VITE_DEMO_EN_LINEA === '1'
           ? <span className="ayuda">En la demo en línea la descarga de la plantilla está desactivada.</span>
           : <button className="boton" onClick={() => descargarPlantilla()}>Descargar plantilla</button>}
       </header>
+
+      {errorCarga && <p className="alerta alerta--error" role="alert">{errorCarga}</p>}
 
       <div className="tarjeta pasos">
         <ol>
@@ -58,11 +143,17 @@ export function AdminImportar() {
           <li>Selecciona el archivo. La aplicación revisa cada fila antes de guardar.</li>
           <li>Revisa el resultado y confirma. Las filas con errores no se importan.</li>
         </ol>
-        <label className="boton boton--primario cargar">
+        <label className={`boton boton--primario cargar${errorCarga || ocupado ? ' boton--desactivado' : ''}`}>
           {leyendo ? 'Leyendo…' : 'Seleccionar archivo Excel'}
-          <input type="file" accept=".xlsx" onChange={alSeleccionar} hidden />
+          <input type="file" accept=".xlsx" onChange={alSeleccionar} hidden disabled={!!errorCarga || !!ocupado} />
         </label>
         {aviso && <p className={`alerta alerta--${aviso.tipo}`} role="status">{aviso.texto}</p>}
+        {guardado && guardado.repetidos.length > 0 && (
+          <details open className="errores">
+            <summary>No guardados ({guardado.repetidos.length})</summary>
+            <ul>{guardado.repetidos.map((r) => <li key={r.codigo}><strong>{r.codigo}</strong>: {r.motivo}</li>)}</ul>
+          </details>
+        )}
       </div>
 
       {resultado && (
@@ -95,12 +186,12 @@ export function AdminImportar() {
 
               {resultado.validos.length > 0 && (
                 <>
-                  <TablaEstudiantes datos={resultado.validos.slice(0, 50)} />
+                  <TablaRevision datos={resultado.validos.slice(0, 50)} />
                   {resultado.validos.length > 50 && <p className="ayuda">Mostrando 50 de {resultado.validos.length}.</p>}
                   <div className="modal__acciones">
-                    <button className="boton" onClick={() => setResultado(null)}>Cancelar</button>
-                    <button className="boton boton--primario" onClick={confirmar}>
-                      Importar {resultado.validos.length} estudiantes
+                    <button className="boton" onClick={() => setResultado(null)} disabled={!!ocupado}>Cancelar</button>
+                    <button className="boton boton--primario" onClick={confirmar} disabled={!!ocupado}>
+                      {ocupado || `Importar ${resultado.validos.length} estudiantes`}
                     </button>
                   </div>
                 </>
@@ -111,17 +202,98 @@ export function AdminImportar() {
       )}
 
       <div className="tarjeta">
-        <h2>Estudiantes cargados ({estudiantes.length})</h2>
+        <div className="cabecera">
+          <div>
+            <h2>Estudiantes cargados ({lista.length})</h2>
+            <p className="ayuda">{conCuenta} con cuenta · {todosSinCuenta.length} sin cuenta (sin contar preescolar, que no necesita).</p>
+          </div>
+          <button className="boton boton--primario" disabled={todosSinCuenta.length === 0 || !!ocupado}
+            onClick={() => crearCuentas(todosSinCuenta, 'Cuentas creadas (todos los salones)')}>
+            Crear cuentas a todos los que no tienen ({todosSinCuenta.length})
+          </button>
+        </div>
+        {ocupado && <p className="alerta alerta--aviso" role="status">{ocupado}</p>}
         <div className="chips-grado">
           {porGrado.map((g) => <span key={g.codigo} className="chip">{g.etiqueta}: {g.n}</span>)}
         </div>
-        <TablaEstudiantes datos={estudiantes} />
+
+        {salones.map((s) => (
+          <details key={s.clave} className="salon">
+            <summary>
+              <strong>{descripcionSalon(s.salon)}</strong>
+              <span className="sutil"> — {s.estudiantes.length} estudiantes
+                {esPreescolar(s.salon.grado) ? ' · preescolar (no necesita cuenta)' : ` · ${s.sinCuenta.length} sin cuenta`}</span>
+            </summary>
+            {s.sinCuenta.length > 0 && (
+              <div className="salon__acciones">
+                <button className="boton boton--primario" disabled={!!ocupado}
+                  onClick={() => crearCuentas(s.sinCuenta, `Cuentas creadas · ${descripcionSalon(s.salon)}`)}>
+                  Crear cuentas ({s.sinCuenta.length})
+                </button>
+              </div>
+            )}
+            <TablaSalon datos={s.estudiantes} ocupado={!!ocupado} alRestablecer={setARestablecer} />
+          </details>
+        ))}
       </div>
+
+      {aRestablecer && (
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-restablecer" onClick={() => setARestablecer(null)}>
+          <div className="modal__caja tarjeta" onClick={(e) => e.stopPropagation()}>
+            <h2 id="titulo-restablecer">¿Restablecer la contraseña?</h2>
+            <p>Se generará una contraseña nueva para <strong>{aRestablecer.nombres} {aRestablecer.apellidos}</strong>{' '}
+              ({aRestablecer.codigo}). La anterior dejará de funcionar.</p>
+            <div className="modal__acciones">
+              <button className="boton" onClick={() => setARestablecer(null)}>Cancelar</button>
+              <button className="boton boton--primario" onClick={() => restablecer(aRestablecer)}>Sí, generar contraseña nueva</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {vistaTarjetas && <TarjetasCuentas {...vistaTarjetas} alCerrar={() => setVistaTarjetas(null)} />}
     </section>
   );
 }
 
-function TablaEstudiantes({ datos }: { datos: Estudiante[] }) {
+function marcaCuenta(e: EstudianteRegistrado) {
+  if (!e.activo) return <span className="chip chip--inactivo">Inactivo</span>;
+  if (esPreescolar(e.grado)) return <span className="chip chip--inactivo">No necesita</span>;
+  return e.conCuenta
+    ? <span className="chip chip--aprobada">Con cuenta</span>
+    : <span className="chip chip--pendiente">Sin cuenta</span>;
+}
+
+function TablaSalon({ datos, ocupado, alRestablecer }: {
+  datos: EstudianteRegistrado[]; ocupado: boolean; alRestablecer: (e: EstudianteRegistrado) => void;
+}) {
+  return (
+    <div className="tabla-envoltura">
+      <table className="tabla">
+        <thead><tr><th>Código</th><th>Apellidos</th><th>Nombres</th><th>Cuenta</th><th></th></tr></thead>
+        <tbody>
+          {datos.map((e) => (
+            <tr key={e.id}>
+              <td data-label="Código">{e.codigo}</td>
+              <td data-label="Apellidos" className="tabla__principal">{e.apellidos}</td>
+              <td data-label="Nombres">{e.nombres}</td>
+              <td data-label="Cuenta">{marcaCuenta(e)}</td>
+              <td>
+                {e.conCuenta && (
+                  <button className="boton boton--texto" disabled={ocupado} onClick={() => alRestablecer(e)}>
+                    Restablecer contraseña
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function TablaRevision({ datos }: { datos: Estudiante[] }) {
   return (
     <div className="tabla-envoltura">
       <table className="tabla">

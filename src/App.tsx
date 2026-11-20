@@ -124,7 +124,7 @@ function AppConectada() {
         <Marco
           menu={<MenuAdmin vista={vista} alCambiar={setVista} />}
           alSalir={salir}
-          pie="Inicio de sesión real · las pantallas aún usan datos ficticios"
+          pie="Inicio de sesión real · Estudiantes usa Supabase · Oferta y Asignación aún usan datos ficticios"
         >
           <IndicadorOfertas />
           <VistaActual vista={vista} />

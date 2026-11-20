@@ -234,3 +234,39 @@ fieldset.propuesta__controles:disabled { opacity: .6; }
 .qr img { background: #fff; padding: .5rem; border-radius: 8px; }
 .qr__clave { font-size: 1.05rem; letter-spacing: .05em; word-break: break-all; user-select: all; }
 .cargando-app { text-align: center; padding: 3rem 1rem; }
+
+/* Estudiantes y cuentas: salones */
+.salon { border-top: 1px solid var(--borde); padding: .5rem 0; }
+.salon summary { cursor: pointer; padding: .4rem 0; }
+.salon__acciones { display: flex; justify-content: flex-end; margin: .5rem 0; }
+.boton--desactivado { opacity: .55; pointer-events: none; }
+
+/* Vista de tarjetas (pantalla completa, por encima de la barra) */
+.vista-tarjetas { position: fixed; inset: 0; z-index: 30; overflow-y: auto; background: var(--fondo); padding: 1.5rem 1rem 3rem; }
+.vista-tarjetas__controles { max-width: 1100px; margin: 0 auto 1rem; }
+.impresion { max-width: 1100px; margin: 0 auto; display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.tarjeta-cuenta { background: #fff; color: #111; border: 2px dashed #555; border-radius: 6px; padding: .9rem 1rem; display: flex; flex-direction: column; gap: .25rem; break-inside: avoid; page-break-inside: avoid; }
+.tarjeta-cuenta p { margin: 0; }
+.tarjeta-cuenta__colegio { font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: #555; }
+.tarjeta-cuenta__nombre { font-size: 1.05rem; font-weight: 700; }
+.tarjeta-cuenta__salon { font-size: .85rem; color: #333; }
+.tarjeta-cuenta dl { display: grid; grid-template-columns: auto 1fr; gap: .15rem .75rem; margin: .4rem 0; align-items: baseline; }
+.tarjeta-cuenta dt { font-size: .8rem; color: #555; }
+.tarjeta-cuenta dd { margin: 0; }
+.tarjeta-cuenta code { font-size: 1rem; background: none; color: #111; }
+.tarjeta-cuenta__clave { font-size: 1.25rem !important; font-weight: 700; letter-spacing: .08em; }
+.tarjeta-cuenta__direccion { font-size: .8rem; word-break: break-all; }
+
+@media print {
+  /* Con tarjetas en pantalla, solo se imprimen las tarjetas. */
+  body:has(.impresion) .barra,
+  body:has(.impresion) .pie,
+  body:has(.impresion) .contenido > :not(.vista-tarjetas),
+  body:has(.impresion) .vista-tarjetas__controles,
+  body:has(.impresion) .modal { display: none !important; }
+  body:has(.impresion), body:has(.impresion) main { background: #fff; padding: 0; margin: 0; }
+  .vista-tarjetas { position: static; overflow: visible; padding: 0; background: #fff; }
+  .impresion { max-width: none; grid-template-columns: repeat(2, 1fr); gap: 4mm; }
+  .tarjeta-cuenta { border-color: #000; }
+  @page { margin: 10mm; }
+}
