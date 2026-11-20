@@ -14,6 +14,8 @@ export function Pendientes({ datos, puedeAjustar, ajustando, onAjustar, panel }:
 }) {
   const pendientes = listarPendientes(datos);
   const columnas = puedeAjustar ? 7 : 6;
+  // Quien se cargó después de generar no tiene fila en la propuesta: no se puede ajustar.
+  const incluidos = new Set(datos.propuesta?.asignaciones.map((a) => a.codigo));
 
   return (
     <div className="tarjeta">
@@ -38,9 +40,11 @@ export function Pendientes({ datos, puedeAjustar, ajustando, onAjustar, panel }:
                     <td data-label="Motivo">{motivo}</td>
                     {puedeAjustar && (
                       <td>
-                        {ajustando !== e.codigo && (
-                          <button className="boton boton--texto" onClick={() => onAjustar(e.codigo)}>Asignar</button>
-                        )}
+                        {!incluidos.has(e.codigo)
+                          ? <span className="sutil">Genera la propuesta de nuevo para incluirlo</span>
+                          : ajustando !== e.codigo && (
+                            <button className="boton boton--texto" onClick={() => onAjustar(e.codigo)}>Asignar</button>
+                          )}
                       </td>
                     )}
                   </tr>

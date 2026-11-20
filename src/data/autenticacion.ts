@@ -125,13 +125,3 @@ export async function prepararActivacion(): Promise<DatosActivacion> {
 export function confirmarActivacion(factorId: string, codigo: string): Promise<EstadoAcceso> {
   return verificar(factorId, codigo);
 }
-
-// TEMPORAL (prueba de la entrega 3): cuántas ofertas puede leer coordinación desde Supabase.
-// Con aal2 deben ser 29. Quitar junto con <IndicadorOfertas> en App.tsx.
-export async function contarOfertasSupabase(): Promise<number> {
-  const { count, error } = await obtenerSupabase()
-    .from('center_offerings')
-    .select('id', { count: 'exact', head: true });
-  if (error) throw new Error(`No se pudieron contar las ofertas (${error.code ?? 'sin código'}).`);
-  return count ?? 0;
-}

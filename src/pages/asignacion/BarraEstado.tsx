@@ -6,6 +6,9 @@ import { errorMotivo } from '../../lib/ajustes';
 import type { Propuesta } from '../../types';
 import { fechaHora } from './comun';
 
+/** "Tú" → "ti" para que se lea "Generada por ti". */
+const quien = (usuario: string | null) => (usuario === 'Tú' ? 'ti' : usuario ?? '');
+
 export function BarraEstado({ propuesta, pendientes, onAprobar, onReabrir }: {
   propuesta: Propuesta;
   pendientes: number;
@@ -44,8 +47,8 @@ export function BarraEstado({ propuesta, pendientes, onAprobar, onReabrir }: {
         <div>
           <span className={`chip chip--${propuesta.estado}`}>{aprobada ? 'Aprobada' : 'Borrador'}</span>{' '}
           <span className="sutil">
-            Generada por {propuesta.generadaPor} el {fechaHora(propuesta.generadaEn)}
-            {aprobada && propuesta.aprobadaEn && ` · aprobada por ${propuesta.aprobadaPor} el ${fechaHora(propuesta.aprobadaEn)}`}
+            Generada por {quien(propuesta.generadaPor)} el {fechaHora(propuesta.generadaEn)}
+            {aprobada && propuesta.aprobadaEn && ` · aprobada por ${quien(propuesta.aprobadaPor)} el ${fechaHora(propuesta.aprobadaEn)}`}
           </span>
         </div>
         {modo === null && (aprobada

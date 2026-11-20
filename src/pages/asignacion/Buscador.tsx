@@ -42,7 +42,7 @@ export function Buscador({ datos, puedeAjustar, ajustando, onAjustar, panel }: {
                   <strong>{e.apellidos} {e.nombres}</strong>
                   <span className="sutil"> · {e.codigo} · {etiquetaGrado(e.grado)} · {e.grupo} · {etiquetaJornada(e.jornada)}</span>
                 </div>
-                {puedeAjustar && ajustando !== e.codigo && (
+                {puedeAjustar && a && ajustando !== e.codigo && (
                   <button className="boton" onClick={() => onAjustar(e.codigo)}>
                     {a && a.ofertaId !== null ? 'Cambiar' : 'Asignar'}
                   </button>
@@ -51,7 +51,7 @@ export function Buscador({ datos, puedeAjustar, ajustando, onAjustar, panel }: {
               <p className="resultado__dato">
                 <span className="sutil">Asignación: </span>
                 {!datos.propuesta ? <em className="sutil">Aún no hay propuesta</em>
-                  : !a ? <><span className="chip chip--pendiente">Pendiente</span> <span className="sutil">{NO_INCLUIDO}</span></>
+                  : !a ? <><span className="chip chip--pendiente">Pendiente</span> <span className="sutil">{NO_INCLUIDO}. Genera la propuesta de nuevo para incluirlo.</span></>
                   : a.ofertaId === null
                     ? <><span className="chip chip--pendiente">Pendiente</span> <span className="sutil">{a.motivoPendiente ? MOTIVOS[a.motivoPendiente] : ''}</span></>
                     : <><strong>{nombreCentro(datos.oferta, a.ofertaId)}</strong> <span className={`chip chip--origen-${a.origen}`}>{etiquetaOrigen(a)}</span></>}

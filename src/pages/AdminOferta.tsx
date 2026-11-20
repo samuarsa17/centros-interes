@@ -1,24 +1,40 @@
-// Administración de la oferta: ver, filtrar, editar y agregar Centros de Interés.
+// Oferta de Centros de Interés (coordinación): ver y filtrar; editar cupo, docente líder y si está activo.
+// Agregar centros nuevos o cambiar sus grados queda para después. Solo usa la capa de datos `ofertas`.
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { repositorio } from '../data/repositorio';
-import { GRADOS, PAQUETES, resumenGrados } from '../data/grados';
-import type { CodigoGrado, EstadoOferta, Oferta } from '../types';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { contextoDe, ofertas, type DatosOferta } from '../data/oferta';
+import { PAQUETES, resumenGrados } from '../data/grados';
+import { MENSAJE_OFERTA_APROBADA, avisoPreferencias, errorCambioOferta, type CambiosOferta } from '../lib/oferta';
+import type { EstadoOferta, Oferta } from '../types';
 
 const ESTADOS: Record<EstadoOferta, string> = { activo: 'Activo', por_definir: 'Por definir', inactivo: 'Inactivo' };
-const LINEAS = ['Científicos en Acción', 'Expresión Franciscana'];
-
-const NUEVA: Oferta = { id: 0, lineaFormacion: LINEAS[0], eje: '', nombre: '', docente: null, grados: [], cupo: 35, estado: 'por_definir' };
 
 export function AdminOferta() {
-  const [oferta, setOferta] = useState<Oferta[]>([]);
+  const [datos, setDatos] = useState<DatosOferta | null>(null);
+  const [errorCarga, setErrorCarga] = useState('');
   const [paquete, setPaquete] = useState('todos');
   const [estado, setEstado] = useState<'todos' | EstadoOferta>('todos');
   const [editando, setEditando] = useState<Oferta | null>(null);
-  const [cargando, setCargando] = useState(true);
+  const [aviso, setAviso] = useState('');
 
-  useEffect(() => { repositorio.listarOferta().then((o) => { setOferta(o); setCargando(false); }); }, []);
+  const recargar = useCallback(async () => {
+    try {
+      setDatos(await ofertas.cargar());
+      setErrorCarga('');
+    } catch (e) {
+      setErrorCarga((e as Error).message);
+    }
+  }, []);
 
+  useEffect(() => {
+    let vigente = true;
+    ofertas.cargar()
+      .then((d) => { if (vigente) setDatos(d); })
+      .catch((e: Error) => { if (vigente) setErrorCarga(e.message); });
+    return () => { vigente = false; };
+  }, []);
+
+  const oferta = useMemo(() => datos?.oferta ?? [], [datos]);
   const filtrada = useMemo(() => {
     const grados = PAQUETES.find((p) => p.id === paquete)?.grados;
     return oferta.filter((o) =>
@@ -27,10 +43,11 @@ export function AdminOferta() {
 
   const conteo = (e: EstadoOferta) => oferta.filter((o) => o.estado === e).length;
 
-  async function guardar(o: Oferta) {
-    const guardada = await repositorio.guardarOferta(o);
-    setOferta((act) => (o.id === 0 ? [...act, guardada] : act.map((x) => (x.id === guardada.id ? guardada : x))));
+  async function guardar(o: Oferta, cambios: CambiosOferta) {
+    await ofertas.actualizar(o.id, cambios); // si falla, el formulario muestra el error
     setEditando(null);
+    setAviso(`Se guardaron los cambios de «${o.nombre}».`);
+    await recargar();
   }
 
   return (
@@ -40,8 +57,11 @@ export function AdminOferta() {
           <p className="eyebrow">Coordinación</p>
           <h1>Oferta de Centros de Interés</h1>
         </div>
-        <button className="boton boton--primario" onClick={() => setEditando({ ...NUEVA })}>+ Agregar centro</button>
       </header>
+
+      {errorCarga && <p className="alerta alerta--error" role="alert">{errorCarga}</p>}
+      {datos?.propuestaAprobada && <p className="alerta alerta--aviso">{MENSAJE_OFERTA_APROBADA}</p>}
+      {aviso && <p className="alerta alerta--exito" role="status">{aviso}</p>}
 
       <div className="resumen">
         <div><strong>{oferta.length}</strong><span>centros registrados</span></div>
@@ -78,80 +98,81 @@ export function AdminOferta() {
                 <td data-label="Grados">{resumenGrados(o.grados)}</td>
                 <td data-label="Cupo">{o.cupo}</td>
                 <td data-label="Estado"><span className={`chip chip--${o.estado}`}>{ESTADOS[o.estado]}</span></td>
-                <td><button className="boton boton--texto" onClick={() => setEditando(structuredClone(o))}>Editar</button></td>
+                <td>
+                  <button className="boton boton--texto" disabled={!datos || datos.propuestaAprobada}
+                    onClick={() => { setAviso(''); setEditando(o); }}>Editar</button>
+                </td>
               </tr>
             ))}
             {filtrada.length === 0 && (
-              <tr><td colSpan={7} className="vacio">{cargando ? 'Cargando la oferta…' : 'No hay centros con estos filtros.'}</td></tr>
+              <tr><td colSpan={7} className="vacio">{!datos && !errorCarga ? 'Cargando la oferta…' : 'No hay centros con estos filtros.'}</td></tr>
             )}
           </tbody>
         </table>
       </div>
 
-      {editando && <FormularioOferta inicial={editando} onCancelar={() => setEditando(null)} onGuardar={guardar} />}
+      {editando && datos && (
+        <FormularioOferta oferta={editando} datos={datos} onCancelar={() => setEditando(null)} onGuardar={guardar} />
+      )}
     </section>
   );
 }
 
-function FormularioOferta({ inicial, onCancelar, onGuardar }: {
-  inicial: Oferta; onCancelar: () => void; onGuardar: (o: Oferta) => void;
+function FormularioOferta({ oferta: o, datos, onCancelar, onGuardar }: {
+  oferta: Oferta; datos: DatosOferta; onCancelar: () => void; onGuardar: (o: Oferta, cambios: CambiosOferta) => Promise<void>;
 }) {
-  const [o, setO] = useState<Oferta>(inicial);
+  const [cupo, setCupo] = useState(String(o.cupo));
+  const [docente, setDocente] = useState(o.docente ?? '');
+  const [activa, setActiva] = useState(o.estado === 'activo');
   const [error, setError] = useState('');
-  const set = <K extends keyof Oferta>(k: K, v: Oferta[K]) => setO((act) => ({ ...act, [k]: v }));
+  const [guardando, setGuardando] = useState(false);
+  const ctx = contextoDe(datos, o.id);
+  const cambios: CambiosOferta = { cupo: Number(cupo), docente, activa };
+  const advertencia = avisoPreferencias(o, cambios, ctx);
 
-  function alternarGrado(g: CodigoGrado) {
-    set('grados', o.grados.includes(g) ? o.grados.filter((x) => x !== g) : [...o.grados, g]);
-  }
-
-  function enviar(e: FormEvent) {
+  async function enviar(e: FormEvent) {
     e.preventDefault();
-    if (!o.nombre.trim()) return setError('Escribe el nombre del Centro de Interés.');
-    if (o.grados.length === 0) return setError('Marca al menos un grado autorizado.');
-    if (!Number.isInteger(o.cupo) || o.cupo < 1) return setError('El cupo debe ser un número entero mayor que 0.');
-    if (o.estado === 'activo' && !o.docente?.trim()) return setError('Un centro activo necesita docente líder. Si aún no lo tiene, márcalo "Por definir".');
-    onGuardar({ ...o, nombre: o.nombre.trim(), eje: o.eje.trim(), docente: o.docente?.trim() || null });
+    const motivo = errorCambioOferta(o, cambios, ctx); // aviso previo; la capa de datos lo revisa otra vez
+    if (motivo) return setError(motivo);
+    setError('');
+    setGuardando(true);
+    try {
+      await onGuardar(o, cambios);
+    } catch (err) {
+      setError((err as Error).message);
+      setGuardando(false);
+    }
   }
 
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-modal" onClick={onCancelar}>
       <form className="modal__caja tarjeta" onSubmit={enviar} onClick={(e) => e.stopPropagation()}>
-        <h2 id="titulo-modal">{o.id === 0 ? 'Agregar Centro de Interés' : 'Editar Centro de Interés'}</h2>
-        <label>Nombre<input value={o.nombre} onChange={(e) => set('nombre', e.target.value)} autoFocus /></label>
-        <div className="dos-columnas">
-          <label>Línea de formación
-            <select value={o.lineaFormacion} onChange={(e) => set('lineaFormacion', e.target.value)}>
-              {LINEAS.map((l) => <option key={l}>{l}</option>)}
-            </select>
-          </label>
-          <label>Eje<input value={o.eje} onChange={(e) => set('eje', e.target.value)} /></label>
+        <div>
+          <p className="eyebrow">{o.lineaFormacion} · {o.eje}</p>
+          <h2 id="titulo-modal">{o.nombre}</h2>
+          <p className="ayuda">Grados: {resumenGrados(o.grados)} · En la propuesta actual: {ctx.asignados} asignados ·
+            {' '}{ctx.preferencias} preferencias de estudiantes.</p>
         </div>
-        <label>Docente líder <small className="sutil">(no lo ven los estudiantes)</small>
-          <input value={o.docente ?? ''} onChange={(e) => set('docente', e.target.value)} placeholder="Por definir" />
+        <label>Docente líder <small className="sutil">(no lo ven los estudiantes; si no está en la lista, se registra)</small>
+          <input value={docente} onChange={(e) => setDocente(e.target.value)} list="docentes-registrados" placeholder="Por definir" autoFocus />
+          <datalist id="docentes-registrados">
+            {datos.docentes.map((d) => <option key={d} value={d} />)}
+          </datalist>
         </label>
-        <fieldset>
-          <legend>Grados autorizados</legend>
-          <div className="grados">
-            {GRADOS.map((g) => (
-              <label key={g.codigo} className={o.grados.includes(g.codigo) ? 'grado grado--activo' : 'grado'}>
-                <input type="checkbox" checked={o.grados.includes(g.codigo)} onChange={() => alternarGrado(g.codigo)} />
-                {g.etiqueta}
-              </label>
-            ))}
-          </div>
-        </fieldset>
         <div className="dos-columnas">
-          <label>Cupo<input type="number" min={1} value={o.cupo} onChange={(e) => set('cupo', Number(e.target.value))} /></label>
-          <label>Estado
-            <select value={o.estado} onChange={(e) => set('estado', e.target.value as EstadoOferta)}>
-              {Object.entries(ESTADOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+          <label>Cupo
+            <input type="number" min={Math.max(1, ctx.asignados)} step={1} value={cupo} onChange={(e) => setCupo(e.target.value)} />
+          </label>
+          <label className="casilla">
+            <input type="checkbox" checked={activa} onChange={(e) => setActiva(e.target.checked)} />
+            Activo (los estudiantes lo ven y el algoritmo lo usa)
           </label>
         </div>
+        {advertencia && <p className="alerta alerta--aviso">{advertencia}</p>}
         {error && <p className="alerta alerta--error" role="alert">{error}</p>}
         <div className="modal__acciones">
-          <button type="button" className="boton" onClick={onCancelar}>Cancelar</button>
-          <button className="boton boton--primario">Guardar</button>
+          <button type="button" className="boton" onClick={onCancelar} disabled={guardando}>Cancelar</button>
+          <button className="boton boton--primario" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
         </div>
       </form>
     </div>

@@ -3,11 +3,11 @@
 // Las partes de la pantalla están en ./asignacion/.
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { repositorio } from '../data/repositorio';
+import { asignacion } from '../data/asignacion';
 import { esPreescolar } from '../data/grados';
 import { asignar } from '../lib/asignacion';
 import type { Estudiante, Salon } from '../types';
-import { cargarDatos, etiquetaJornada, listarPendientes, prepararEntrada, type Datos } from './asignacion/comun';
+import { etiquetaJornada, listarPendientes, prepararEntrada, type Datos } from './asignacion/comun';
 import { Preescolar } from './asignacion/Preescolar';
 import { BarraEstado } from './asignacion/BarraEstado';
 import { ResumenPropuesta } from './asignacion/ResumenPropuesta';
@@ -30,8 +30,23 @@ export function AdminAsignacion() {
   /** Código del estudiante cuyo panel de ajuste está abierto. */
   const [ajustando, setAjustando] = useState<string | null>(null);
 
-  useEffect(() => { cargarDatos().then(setDatos); }, []);
-  const recargar = async () => setDatos(await cargarDatos());
+  const [errorCarga, setErrorCarga] = useState('');
+
+  useEffect(() => {
+    let vigente = true;
+    asignacion.cargar()
+      .then((d) => { if (vigente) setDatos(d); })
+      .catch((e: Error) => { if (vigente) setErrorCarga(e.message); });
+    return () => { vigente = false; };
+  }, []);
+  const recargar = async () => {
+    try {
+      setDatos(await asignacion.cargar());
+      setErrorCarga('');
+    } catch (e) {
+      setErrorCarga((e as Error).message);
+    }
+  };
 
   const propuesta = datos?.propuesta ?? null;
   const aprobada = propuesta?.estado === 'aprobada';
@@ -49,9 +64,9 @@ export function AdminAsignacion() {
   }, [datos]);
 
   async function generarPreferenciasPrueba() {
-    if (!repositorio.generarPreferenciasPrueba) return;
+    if (!asignacion.generarPreferenciasPrueba) return;
     try {
-      const n = await repositorio.generarPreferenciasPrueba();
+      const n = await asignacion.generarPreferenciasPrueba();
       await recargar();
       setAvisoDemo(n === 0
         ? 'Todos los estudiantes ya tenían preferencias; no se generó ninguna.'
@@ -64,7 +79,7 @@ export function AdminAsignacion() {
   async function cambiarCentroSalon(salon: Salon, valor: string) {
     setErrorPreescolar('');
     try {
-      await repositorio.guardarAsignacionPreescolar(salon, valor === '' ? null : Number(valor));
+      await asignacion.elegirCentroSalon(salon, valor === '' ? null : Number(valor));
       await recargar();
       if (propuesta) setPreescolarCambiado(true);
     } catch (e) {
@@ -95,9 +110,9 @@ export function AdminAsignacion() {
     setConfirmarRegenerar(false);
     setGenerando(true);
     try {
-      const frescos = await cargarDatos(); // datos al día (p. ej. preferencias recién guardadas)
+      const frescos = await asignacion.cargar(); // datos al día (p. ej. preferencias recién guardadas)
       const resultado = asignar(prepararEntrada(frescos, proporcional, leerSemilla() ?? undefined));
-      await repositorio.guardarPropuesta(resultado);
+      await asignacion.guardarPropuesta(resultado);
       await recargar();
       setPreescolarCambiado(false);
       setAjustando(null);
@@ -109,25 +124,37 @@ export function AdminAsignacion() {
   }
 
   async function ajustar(codigo: string, ofertaId: number, motivo: string) {
-    await repositorio.ajustarAsignacion(codigo, ofertaId, motivo); // si falla, el panel muestra el error
+    await asignacion.ajustar(codigo, ofertaId, motivo); // si falla, el panel muestra el error
     await recargar();
     setAjustando(null);
   }
 
   async function aprobar() {
-    await repositorio.aprobarPropuesta();
+    try {
+      await asignacion.aprobar();
+    } finally {
+      await recargar(); // también si falló: así se ve el estado real
+    }
     setAjustando(null);
     setConfirmarRegenerar(false);
-    await recargar();
   }
 
   async function reabrir(motivo: string) {
-    await repositorio.reabrirPropuesta(motivo);
-    await recargar();
+    try {
+      await asignacion.reabrir(motivo);
+    } finally {
+      await recargar();
+    }
   }
 
   if (!datos) {
-    return <section className="contenido"><p className="vacio">Cargando datos…</p></section>;
+    return (
+      <section className="contenido">
+        {errorCarga
+          ? <p className="alerta alerta--error" role="alert">{errorCarga}</p>
+          : <p className="vacio">Cargando datos…</p>}
+      </section>
+    );
   }
 
   const panel = (e: Estudiante) => (
@@ -149,7 +176,9 @@ export function AdminAsignacion() {
         </div>
       </header>
 
-      {repositorio.generarPreferenciasPrueba && (
+      {errorCarga && <p className="alerta alerta--error" role="alert">{errorCarga}</p>}
+
+      {asignacion.generarPreferenciasPrueba && (
         <div className="demo">
           <strong>Modo demostración · datos ficticios</strong>
           <span>

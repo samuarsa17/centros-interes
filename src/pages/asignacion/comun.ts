@@ -1,33 +1,12 @@
 // Datos y ayudas compartidas por las partes de la pantalla "Asignación".
 
-import { repositorio } from '../../data/repositorio';
+// Sin imports de la capa de datos de Supabase: la simulación (scripts/simulacion_2027.ts) usa este archivo.
 import { claveSalon, esPreescolar } from '../../data/grados';
 import type { EntradaAsignacion } from '../../lib/asignacion';
 import { MOTIVOS, NO_INCLUIDO, etiquetaJornada, fechaHora } from '../../lib/textos';
-import type {
-  AsignacionGrupo, AsignacionPropuesta, CambioHistorial, Estudiante, Oferta, Preferencias, Propuesta,
-} from '../../types';
+import type { AsignacionPropuesta, DatosAsignacion, Estudiante, Oferta } from '../../types';
 
-export interface Datos {
-  estudiantes: Estudiante[];
-  oferta: Oferta[];
-  preferencias: Record<string, Preferencias>;
-  salones: AsignacionGrupo[];
-  propuesta: Propuesta | null;
-  historial: CambioHistorial[];
-}
-
-export async function cargarDatos(): Promise<Datos> {
-  const [estudiantes, oferta, preferencias, salones, propuesta, historial] = await Promise.all([
-    repositorio.listarEstudiantes(),
-    repositorio.listarOferta(),
-    repositorio.listarPreferencias(),
-    repositorio.listarAsignacionesPreescolar(),
-    repositorio.obtenerPropuesta(),
-    repositorio.listarHistorial(),
-  ]);
-  return { estudiantes, oferta, preferencias, salones, propuesta, historial };
-}
+export type Datos = DatosAsignacion;
 
 /**
  * Convierte los datos de la app en la entrada del algoritmo.

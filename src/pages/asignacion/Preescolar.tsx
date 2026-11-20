@@ -22,7 +22,8 @@ export function Preescolar({ datos, error, aviso, bloqueado, onCambiar }: {
       <h2>Preescolar</h2>
       <p className="ayuda">
         Preescolar no elige: el centro lo definen sus docentes titulares. Al elegir un centro, todos los
-        estudiantes del salón quedan asignados y esos cupos se descuentan antes del sorteo.
+        estudiantes del salón quedan asignados y esos cupos se descuentan antes del sorteo. La elección se aplica
+        al generar la propuesta.
       </p>
       {aviso && <p className="alerta alerta--aviso" role="status">{aviso}</p>}
       {error && <p className="alerta alerta--error" role="alert">{error}</p>}

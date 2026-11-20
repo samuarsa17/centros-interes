@@ -136,6 +136,20 @@ export interface CambioHistorial {
   detalle: string | null;
 }
 
+/** Todo lo que usa la pantalla "Asignación" (y sus reportes), del año escolar activo. */
+export interface DatosAsignacion {
+  /** Estudiantes ACTIVOS del año. */
+  estudiantes: Estudiante[];
+  oferta: Oferta[];
+  /** Preferencias por código de estudiante, en orden. */
+  preferencias: Record<string, Preferencias>;
+  /** Salones de preescolar con el centro elegido para la próxima generación. */
+  salones: AsignacionGrupo[];
+  propuesta: Propuesta | null;
+  /** Del más reciente al más antiguo. */
+  historial: CambioHistorial[];
+}
+
 export type Sesion =
   | { rol: 'estudiante'; estudiante: Estudiante }
   | { rol: 'coordinacion'; nombre: string };

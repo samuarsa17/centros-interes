@@ -9,7 +9,7 @@ import { ActivarVerificacion } from './pages/ActivarVerificacion';
 import { repositorio } from './data/repositorio';
 import { inscripcionDemo, inscripcionReal } from './data/inscripcion';
 import {
-  alCerrarseLaSesion, cerrarSesion, contarOfertasSupabase, estadoActual, iniciarSesion, revisarConfiguracion,
+  alCerrarseLaSesion, cerrarSesion, estadoActual, iniciarSesion, revisarConfiguracion,
   type EstadoAcceso,
 } from './data/autenticacion';
 import { MODO_DEMO } from './lib/supabase';
@@ -129,29 +129,14 @@ function AppConectada() {
         <Marco
           menu={<MenuAdmin vista={vista} alCambiar={setVista} />}
           alSalir={salir}
-          pie="Inicio de sesión real · Estudiantes e Inscripción usan Supabase · Oferta y Asignación aún usan datos ficticios"
+          pie="Inicio de sesión real · datos de Supabase"
         >
-          <IndicadorOfertas />
           <VistaActual vista={vista} />
         </Marco>
       );
     default:
       return <Login demo={false} alEnviar={entrar} aviso={MENSAJE_SIN_PERMISOS} />;
   }
-}
-
-// TEMPORAL (prueba de la entrega 3): cuántas ofertas lee coordinación desde Supabase (deben ser 29).
-// Quitar junto con contarOfertasSupabase() en src/data/autenticacion.ts.
-function IndicadorOfertas() {
-  const [texto, setTexto] = useState('Contando ofertas en Supabase…');
-  useEffect(() => {
-    let vigente = true;
-    contarOfertasSupabase()
-      .then((n) => { if (vigente) setTexto(`Ofertas leídas desde Supabase: ${n}`); })
-      .catch((err: Error) => { if (vigente) setTexto(err.message); });
-    return () => { vigente = false; };
-  }, []);
-  return <p className="alerta alerta--aviso"><strong>Prueba temporal ·</strong> {texto}</p>;
 }
 
 // ── Piezas comunes ───────────────────────────────────────────────────────────

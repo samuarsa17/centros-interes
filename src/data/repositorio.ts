@@ -12,7 +12,8 @@ import type {
 import type { ResultadoAsignacion } from '../lib/asignacion';
 import { errorMotivo, validarAjuste } from '../lib/ajustes';
 import { OFERTA_INICIAL } from './ofertaInicial';
-import { claveSalon, compararSalones, esPreescolar } from './grados';
+import { claveSalon, esPreescolar } from './grados';
+import { errorCentroSalon, salonesPreescolar } from '../lib/preescolar';
 
 export interface Repositorio {
   iniciarSesion(usuario: string, contrasena: string): Promise<Sesion>;
@@ -178,44 +179,21 @@ export class RepositorioSimulado implements Repositorio {
   }
 
   /** Salones de preescolar con su número de estudiantes (sin esperar la "red"). */
-  private salonesPreescolar(): AsignacionGrupo[] {
-    const salones = new Map<string, AsignacionGrupo>();
-    for (const e of this.estudiantes) {
-      if (!esPreescolar(e.grado)) continue;
-      const clave = claveSalon(e);
-      const actual = salones.get(clave);
-      if (actual) actual.estudiantes++;
-      else {
-        salones.set(clave, {
-          grado: e.grado, grupo: e.grupo, jornada: e.jornada,
-          ofertaId: this.centroPorSalon.get(clave) ?? null, estudiantes: 1,
-        });
-      }
-    }
-    return [...salones.values()].sort(compararSalones);
+  private salones(): AsignacionGrupo[] {
+    return salonesPreescolar(this.estudiantes, this.centroPorSalon);
   }
 
-  async listarAsignacionesPreescolar() { await this.espera(); return this.salonesPreescolar(); }
+  async listarAsignacionesPreescolar() { await this.espera(); return this.salones(); }
 
   async guardarAsignacionPreescolar(salon: Salon, ofertaId: number | null) {
     await this.espera();
     this.exigirNoAprobada();
     const clave = claveSalon(salon);
-    const salones = this.salonesPreescolar();
-    const objetivo = salones.find((s) => claveSalon(s) === clave);
-    if (!objetivo) throw new Error('Ese salón de preescolar no tiene estudiantes cargados.');
+    const salones = this.salones();
+    if (!salones.some((s) => claveSalon(s) === clave)) throw new Error('Ese salón de preescolar no tiene estudiantes cargados.');
     if (ofertaId === null) { this.centroPorSalon.delete(clave); return; }
-
-    const oferta = this.oferta.find((o) => o.id === ofertaId);
-    if (!oferta || oferta.estado !== 'activo') throw new Error('El Centro de Interés no existe o no está activo.');
-    if (!oferta.grados.includes(salon.grado)) throw new Error('El Centro de Interés no está autorizado para ese grado.');
-    const ocupados = salones
-      .filter((s) => s.ofertaId === ofertaId && claveSalon(s) !== clave)
-      .reduce((suma, s) => suma + s.estudiantes, 0);
-    if (ocupados + objetivo.estudiantes > oferta.cupo) {
-      throw new Error(`No hay cupo suficiente en «${oferta.nombre}»: tiene ${oferta.cupo - ocupados} `
-        + `cupos libres y el salón tiene ${objetivo.estudiantes} estudiantes.`);
-    }
+    const error = errorCentroSalon(salon, ofertaId, salones, this.oferta);
+    if (error) throw new Error(error);
     this.centroPorSalon.set(clave, ofertaId);
   }
 

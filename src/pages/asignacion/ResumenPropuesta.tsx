@@ -41,7 +41,7 @@ export function ResumenPropuesta({ propuesta, datos, pendientes }: {
               {propuesta.advertencias.map((a) => <li key={a}>{a}</li>)}
               {noIncluidos > 0 && (
                 <li>{noIncluidos} estudiantes se cargaron después de generar la propuesta. Aparecen como pendientes:
-                  asígnalos manualmente o genera de nuevo.</li>
+                  para incluirlos, genera la propuesta de nuevo.</li>
               )}
             </ul>
           </div>
