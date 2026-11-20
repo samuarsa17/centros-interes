@@ -5,7 +5,9 @@
 
 import { MENSAJE_403, clienteAdministrador, esCoordinacion } from '../_shared/coordinacion.ts'
 import { responderJson, responderPreflight } from '../_shared/cors.ts'
-import { CodigoInvalidoError, codigoAIdentificador, generarContrasena } from '../_shared/cuentas.ts'
+import {
+  CodigoInvalidoError, MENSAJE_CONTRASENA_DEBIL, codigoAIdentificador, generarContrasena,
+} from '../_shared/cuentas.ts'
 
 const MAXIMO_POR_LLAMADA = 200
 const PREESCOLAR = new Set(['PREJARDIN', 'JARDIN', 'TRANSICION'])
@@ -118,13 +120,15 @@ Deno.serve(async (req) => {
     })
     if (creado.error || !creado.data.user) {
       // No se vincula una cuenta que ya existía: podría ser ajena al estudiante.
-      const yaExiste = creado.error?.code === 'email_exists'
+      const codigoError = creado.error?.code
       resultados.push({
         ...base(e),
         resultado: 'error',
-        error: yaExiste
+        error: codigoError === 'email_exists'
           ? 'Ya existe una cuenta con este código. Revísela a mano en Supabase.'
-          : `No se pudo crear la cuenta (${creado.error?.code ?? 'error desconocido'}).`,
+          : codigoError === 'weak_password'
+            ? MENSAJE_CONTRASENA_DEBIL
+            : `No se pudo crear la cuenta (${codigoError ?? 'error desconocido'}).`,
       })
       continue
     }

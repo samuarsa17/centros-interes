@@ -5,7 +5,7 @@
 
 import { MENSAJE_403, clienteAdministrador, esCoordinacion } from '../_shared/coordinacion.ts'
 import { responderJson, responderPreflight } from '../_shared/cors.ts'
-import { generarContrasena } from '../_shared/cuentas.ts'
+import { MENSAJE_CONTRASENA_DEBIL, generarContrasena } from '../_shared/cuentas.ts'
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return responderPreflight(req)
@@ -50,6 +50,7 @@ Deno.serve(async (req) => {
   const cambio = await admin.auth.admin.updateUserById(e.auth_user_id, { password: contrasena })
   if (cambio.error) {
     console.error('restablecer-contrasena: no se pudo cambiar la contraseña:', cambio.error.code ?? 'sin código')
+    if (cambio.error.code === 'weak_password') return responderJson(req, 422, { error: MENSAJE_CONTRASENA_DEBIL })
     return responderJson(req, 500, { error: 'No se pudo cambiar la contraseña.' })
   }
 

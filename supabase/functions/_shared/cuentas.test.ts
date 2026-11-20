@@ -4,6 +4,7 @@ import {
   CodigoInvalidoError,
   LONGITUD_CONTRASENA,
   codigoAIdentificador,
+  cumpleRequisitos,
   generarContrasena,
   motivoCodigoInvalido,
 } from './cuentas.ts'
@@ -30,6 +31,37 @@ describe('generarContrasena', () => {
         expect(ALFABETO_CONTRASENA).toContain(c)
       }
     }
+  })
+
+  it('en 10.000 contraseñas: minúscula, mayúscula y dígito siempre, sin confusos, largo 10', () => {
+    for (let i = 0; i < 10_000; i++) {
+      const c = generarContrasena()
+      expect(c).toHaveLength(10)
+      expect(c).toMatch(/[a-z]/)
+      expect(c).toMatch(/[A-Z]/)
+      expect(c).toMatch(/[0-9]/)
+      expect(c).not.toMatch(/[0Oo1lI]/)
+    }
+  })
+
+  it('el dígito aparece alguna vez en cada una de las 10 posiciones', () => {
+    const posiciones = new Set<number>()
+    for (let i = 0; i < 2_000 && posiciones.size < 10; i++) {
+      const c = generarContrasena()
+      for (let p = 0; p < c.length; p++) if (/[0-9]/.test(c[p])) posiciones.add(p)
+    }
+    expect([...posiciones].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+  })
+
+  it('cumpleRequisitos exige las tres clases', () => {
+    expect(cumpleRequisitos('abcDEF2345')).toBe(true)
+    expect(cumpleRequisitos('abcdefghij')).toBe(false)
+    expect(cumpleRequisitos('ABCDEF2345')).toBe(false)
+    expect(cumpleRequisitos('abcDEFghij')).toBe(false)
+  })
+
+  it.each([0, 2, 1.5])('rechaza una longitud de %s', (n) => {
+    expect(() => generarContrasena(n)).toThrow()
   })
 
   it(`${MUESTRA} contraseñas seguidas son todas distintas`, () => {

@@ -12,6 +12,10 @@ export const LONGITUD_CONTRASENA = 10
  */
 export const ALFABETO_CONTRASENA = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
 
+/** Mensaje cuando Supabase rechaza una contraseña (código weak_password). */
+export const MENSAJE_CONTRASENA_DEBIL =
+  'Supabase rechazó la contraseña por no cumplir los requisitos. Revise Authentication → Password requirements.'
+
 /** Largo máximo de la parte antes de la @ en un correo. */
 export const LARGO_MAXIMO_CODIGO = 64
 
@@ -49,11 +53,35 @@ export function codigoAIdentificador(codigo: string): string {
 }
 
 /**
- * Contraseña aleatoria con crypto.getRandomValues.
+ * true si la contraseña tiene al menos una minúscula, una mayúscula y un dígito
+ * (requisito de Supabase: "Lowercase, uppercase letters and digits").
+ */
+export function cumpleRequisitos(contrasena: string): boolean {
+  return /[a-z]/.test(contrasena) && /[A-Z]/.test(contrasena) && /[0-9]/.test(contrasena)
+}
+
+/**
+ * Contraseña aleatoria con crypto.getRandomValues que SIEMPRE tiene minúscula, mayúscula y dígito.
+ * Método "descartar y repetir": se genera una contraseña uniforme y, si le falta alguna clase,
+ * se descarta y se genera otra (pasa en ~25 % de los casos, casi siempre por falta de dígito).
+ * Así todas las contraseñas válidas tienen exactamente la misma probabilidad.
+ */
+export function generarContrasena(longitud: number = LONGITUD_CONTRASENA): string {
+  if (!Number.isInteger(longitud) || longitud < 3) {
+    throw new Error('La contraseña necesita al menos 3 caracteres (minúscula, mayúscula y dígito).')
+  }
+  for (;;) {
+    const candidata = contrasenaUniforme(longitud)
+    if (cumpleRequisitos(candidata)) return candidata
+  }
+}
+
+/**
+ * Contraseña uniforme sobre el alfabeto, sin garantizar clases.
  * Usa "rechazo de valores": descarta los bytes ≥ 224 (el mayor múltiplo de 56 que cabe en 256),
  * para que todos los caracteres tengan la misma probabilidad (con un simple % 56 no la tendrían).
  */
-export function generarContrasena(longitud: number = LONGITUD_CONTRASENA): string {
+function contrasenaUniforme(longitud: number): string {
   const n = ALFABETO_CONTRASENA.length
   const limite = 256 - (256 % n)
   const bytes = new Uint8Array(longitud * 2)
