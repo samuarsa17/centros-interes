@@ -6,6 +6,9 @@ import type { HojaReporte, LibroReporte } from './reportes';
 import { COLEGIO } from './textos';
 import { descargarArchivo, TIPO_XLSX } from './descarga';
 
+/** Fondo del encabezado de las tablas: verde muy claro de la paleta del escudo (#E8F5EE). */
+const COLOR_ENCABEZADO = 'FFE8F5EE';
+
 const ANCHO_MINIMO = 8;
 const ANCHO_MAXIMO = 45;
 /** La negrita ocupa más que el texto normal. */
@@ -70,7 +73,7 @@ export async function crearArchivoExcel(libro: LibroReporte): Promise<ArrayBuffe
     const encabezados = ws.addRow(hoja.columnas);
     encabezados.font = { bold: true };
     encabezados.eachCell((celda) => {
-      celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2EEE6' } };
+      celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_ENCABEZADO } };
       celda.border = { bottom: { style: 'thin' } };
     });
     // Al bajar por la hoja, los títulos de las columnas quedan visibles.
