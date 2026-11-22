@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { CONTRASENA_DEMO } from '../data/repositorio';
+import { Logo } from './Logo';
 
 interface Props {
   /** Intenta iniciar sesión; si falla, lanza un Error con el mensaje para mostrar. */
@@ -33,15 +34,26 @@ export function Login({ alEnviar, demo, aviso }: Props) {
   const mensaje = error || aviso;
 
   return (
-    <div className="login">
-      <div className="login__marca">
-        <p className="eyebrow">Institución Educativa San Francisco de Asís</p>
-        <h1>Centros de Interés</h1>
-        <p className="login__lema">Inscríbete y elige, en orden, los tres centros que más te gustan.</p>
-      </div>
+    <div className="acceso">
+      {/* Tarjeta dividida: panel verde con la identidad de la app y, al lado, el formulario. */}
+      <div className="acceso__tarjeta acceso__tarjeta--dividida">
+        <section className="acceso__panel">
+          <Logo tamano={56} claro />
+          <p className="acceso__institucion">Institución Educativa San Francisco de Asís</p>
+          <h1>Centros de Interés</h1>
+          <p className="acceso__lema">Inscríbete y elige, en orden, los tres centros que más te gustan.</p>
+          <ol className="acceso__pasos">
+            <li>Ingresa con el código y la contraseña de tu tarjeta.</li>
+            <li>Elige tres Centros de Interés en orden de preferencia.</li>
+            <li>Guarda tus opciones antes de que cierre la inscripción.</li>
+          </ol>
+        </section>
 
-      <form className="tarjeta login__form" onSubmit={enviar}>
-        <h2>Iniciar sesión</h2>
+      <form className="acceso__form" onSubmit={enviar}>
+        <div>
+          <h2>Iniciar sesión</h2>
+          <p className="ayuda">Escribe los datos que te entregó coordinación.</p>
+        </div>
         <label>
           {demo ? 'Código institucional' : 'Código institucional (o correo, si eres de coordinación)'}
           <input value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username"
@@ -56,8 +68,9 @@ export function Login({ alEnviar, demo, aviso }: Props) {
         <button className="boton boton--primario" disabled={cargando}>
           {cargando ? 'Ingresando…' : 'Ingresar'}
         </button>
-        <p className="ayuda">¿Olvidaste tu contraseña? Acércate a coordinación para restablecerla.</p>
+        <p className="ayuda acceso__nota">¿Olvidaste tu contraseña? Acércate a coordinación para restablecerla.</p>
       </form>
+      </div>
 
       {demo && (
         <aside className="demo">

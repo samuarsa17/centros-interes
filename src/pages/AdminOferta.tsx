@@ -4,8 +4,11 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { contextoDe, ofertas, type DatosOferta } from '../data/oferta';
 import { PAQUETES, resumenGrados } from '../data/grados';
-import { MENSAJE_OFERTA_APROBADA, avisoPreferencias, errorCambioOferta, type CambiosOferta } from '../lib/oferta';
+import {
+  MENSAJE_OFERTA_APROBADA, avisoPreferencias, errorCambioOferta, errorDocenteElegido, type CambiosOferta,
+} from '../lib/oferta';
 import type { EstadoOferta, Oferta } from '../types';
+import { IconoEditar } from './Iconos';
 
 const ESTADOS: Record<EstadoOferta, string> = { activo: 'Activo', por_definir: 'Por definir', inactivo: 'Inactivo' };
 
@@ -63,13 +66,13 @@ export function AdminOferta() {
       {datos?.propuestaAprobada && <p className="alerta alerta--aviso">{MENSAJE_OFERTA_APROBADA}</p>}
       {aviso && <p className="alerta alerta--exito" role="status">{aviso}</p>}
 
-      <div className="resumen">
-        <div><strong>{oferta.length}</strong><span>centros registrados</span></div>
-        <div><strong>{conteo('activo')}</strong><span>activos</span></div>
-        <div className="resumen--aviso"><strong>{conteo('por_definir')}</strong><span>por definir</span></div>
+      <div className="resumen resumen--tarjetas">
+        <div className="resumen__tarjeta resumen__tarjeta--total"><strong>{oferta.length}</strong><span>centros registrados</span></div>
+        <div className="resumen__tarjeta resumen__tarjeta--activos"><strong>{conteo('activo')}</strong><span>activos</span></div>
+        <div className="resumen__tarjeta resumen__tarjeta--aviso"><strong>{conteo('por_definir')}</strong><span>por definir</span></div>
       </div>
 
-      <div className="filtros">
+      <div className="filtros filtros--tarjetas">
         <label>Grados
           <select value={paquete} onChange={(e) => setPaquete(e.target.value)}>
             <option value="todos">Todos</option>
@@ -99,8 +102,13 @@ export function AdminOferta() {
                 <td data-label="Cupo">{o.cupo}</td>
                 <td data-label="Estado"><span className={`chip chip--${o.estado}`}>{ESTADOS[o.estado]}</span></td>
                 <td>
-                  <button className="boton boton--texto" disabled={!datos || datos.propuestaAprobada}
-                    onClick={() => { setAviso(''); setEditando(o); }}>Editar</button>
+                  <div className="acciones">
+                    <button type="button" className="accion accion--editar" disabled={!datos || datos.propuestaAprobada}
+                      title="Editar" aria-label={`Editar ${o.nombre}`}
+                      onClick={() => { setAviso(''); setEditando(o); }}>
+                      <IconoEditar />
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -122,17 +130,23 @@ function FormularioOferta({ oferta: o, datos, onCancelar, onGuardar }: {
   oferta: Oferta; datos: DatosOferta; onCancelar: () => void; onGuardar: (o: Oferta, cambios: CambiosOferta) => Promise<void>;
 }) {
   const [cupo, setCupo] = useState(String(o.cupo));
-  const [docente, setDocente] = useState(o.docente ?? '');
+  const docenteActualId = datos.docenteDe[o.id] ?? null;
+  const [docenteId, setDocenteId] = useState(docenteActualId === null ? '' : String(docenteActualId));
   const [activa, setActiva] = useState(o.estado === 'activo');
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const ctx = contextoDe(datos, o.id);
-  const cambios: CambiosOferta = { cupo: Number(cupo), docente, activa };
+  const cambios: CambiosOferta = { cupo: Number(cupo), docenteId: docenteId === '' ? null : Number(docenteId), activa };
+  // Para elegir: los docentes activos y, si el centro tiene uno inactivo, también ese (para no perderlo).
+  const opciones = datos.docentes
+    .filter((d) => d.activo || d.id === docenteActualId)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const advertencia = avisoPreferencias(o, cambios, ctx);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
-    const motivo = errorCambioOferta(o, cambios, ctx); // aviso previo; la capa de datos lo revisa otra vez
+    // Aviso previo; la capa de datos lo revisa otra vez.
+    const motivo = errorCambioOferta(o, cambios, ctx) ?? errorDocenteElegido(cambios.docenteId, docenteActualId, datos.docentes);
     if (motivo) return setError(motivo);
     setError('');
     setGuardando(true);
@@ -153,11 +167,14 @@ function FormularioOferta({ oferta: o, datos, onCancelar, onGuardar }: {
           <p className="ayuda">Grados: {resumenGrados(o.grados)} · En la propuesta actual: {ctx.asignados} asignados ·
             {' '}{ctx.preferencias} preferencias de estudiantes.</p>
         </div>
-        <label>Docente líder <small className="sutil">(no lo ven los estudiantes; si no está en la lista, se registra)</small>
-          <input value={docente} onChange={(e) => setDocente(e.target.value)} list="docentes-registrados" placeholder="Por definir" autoFocus />
-          <datalist id="docentes-registrados">
-            {datos.docentes.map((d) => <option key={d} value={d} />)}
-          </datalist>
+        <label>Docente líder <small className="sutil">(no lo ven los estudiantes)</small>
+          <select value={docenteId} onChange={(e) => { setDocenteId(e.target.value); setError(''); }} autoFocus>
+            <option value="">Sin docente (Por definir)</option>
+            {opciones.map((d) => (
+              <option key={d.id} value={d.id}>{d.nombre}{d.activo ? '' : ' (inactivo)'}</option>
+            ))}
+          </select>
+          <small className="ayuda">¿No está en la lista? Agrégalo en Docentes.</small>
         </label>
         <div className="dos-columnas">
           <label>Cupo

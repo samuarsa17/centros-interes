@@ -5,6 +5,7 @@ import {
   reporteCentrosConOpciones, reportePendientes, reportePorCentro, reportePorGrupo, TITULOS,
   type DatosReporte, type LibroReporte,
 } from '../../lib/reportes';
+import { IconoDescargar } from '../Iconos';
 import type { Datos } from './comun';
 
 const REPORTES: { id: string; titulo: string; descripcion: string; crear: (d: DatosReporte) => LibroReporte }[] = [
@@ -74,7 +75,7 @@ export function Reportes({ datos }: { datos: Datos }) {
               onClick={() => descargar(r)}
               disabled={!propuesta || enLinea || generando !== null}
             >
-              {generando === r.id ? 'Generando…' : 'Descargar Excel'}
+              <IconoDescargar /> {generando === r.id ? 'Generando…' : 'Descargar Excel'}
             </button>
           </li>
         ))}

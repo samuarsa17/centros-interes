@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MENSAJE_OFERTA_APROBADA, avisoPreferencias, buscarDocente, errorCambioOferta, estadoOferta, limpiarDocente,
+  MENSAJE_OFERTA_APROBADA, avisoPreferencias, errorCambioOferta, errorDocenteElegido, estadoOferta,
 } from './oferta';
 
 const centro = { nombre: 'Robótica', estado: 'activo' as const };
 const libre = { propuestaAprobada: false, asignados: 0, preferencias: 0 };
-const cambio = (c: Partial<{ cupo: number; docente: string | null; activa: boolean }> = {}) =>
-  ({ cupo: 35, docente: 'Ana Pérez', activa: true, ...c });
+const cambio = (c: Partial<{ cupo: number; docenteId: number | null; activa: boolean }> = {}) =>
+  ({ cupo: 35, docenteId: 7, activa: true, ...c });
 
 describe('estado de la oferta', () => {
   it('activo, por definir o inactivo', () => {
@@ -34,23 +34,23 @@ describe('errorCambioOferta (las cuatro reglas)', () => {
     expect(errorCambioOferta(centro, cambio({ activa: false }), libre)).toBeNull();
   });
   it('4. activar exige docente', () => {
-    expect(errorCambioOferta(centro, cambio({ docente: null }), libre)).toMatch(/docente líder/);
-    expect(errorCambioOferta(centro, cambio({ docente: '   ' }), libre)).toMatch(/docente líder/);
-    expect(errorCambioOferta(centro, cambio({ docente: null, activa: false }), libre)).toBeNull();
+    expect(errorCambioOferta(centro, cambio({ docenteId: null }), libre)).toMatch(/elige el docente líder/);
+    expect(errorCambioOferta(centro, cambio({ docenteId: null, activa: false }), libre)).toBeNull();
   });
 });
 
-describe('docente', () => {
-  const docentes = [{ id: 1, nombre: 'María José Gómez' }, { id: 2, nombre: 'Luis Peña' }];
-  it('encuentra al docente sin importar tildes, mayúsculas ni espacios', () => {
-    expect(buscarDocente('  maria   jose GOMEZ ', docentes)?.id).toBe(1);
-    expect(buscarDocente('Luis Pena', docentes)?.id).toBe(2);
-    expect(buscarDocente('Luisa Peña', docentes)).toBeUndefined();
+describe('errorDocenteElegido', () => {
+  const docentes = [{ id: 1, activo: true }, { id: 2, activo: false }];
+  it('sin docente o un docente activo: sirve', () => {
+    expect(errorDocenteElegido(null, 1, docentes)).toBeNull();
+    expect(errorDocenteElegido(1, null, docentes)).toBeNull();
   });
-  it('limpia espacios y deja null si está vacío', () => {
-    expect(limpiarDocente('  Ana   Pérez ')).toBe('Ana Pérez');
-    expect(limpiarDocente('   ')).toBeNull();
-    expect(limpiarDocente(null)).toBeNull();
+  it('un docente inactivo nuevo: no; el que ya tenía el centro: sí', () => {
+    expect(errorDocenteElegido(2, 1, docentes)).toMatch(/inactivo/);
+    expect(errorDocenteElegido(2, 2, docentes)).toBeNull();
+  });
+  it('un docente que no existe: no', () => {
+    expect(errorDocenteElegido(9, null, docentes)).toMatch(/no existe/);
   });
 });
 

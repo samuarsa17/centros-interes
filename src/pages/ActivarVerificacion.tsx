@@ -2,6 +2,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { confirmarActivacion, prepararActivacion, type DatosActivacion, type EstadoAcceso } from '../data/autenticacion';
 import { agruparClave } from '../lib/acceso';
+import { IconoSalir } from './Iconos';
+import { Logo } from './Logo';
 
 interface Props {
   correo: string;
@@ -39,10 +41,14 @@ export function ActivarVerificacion({ correo, alActivar, alSalir }: Props) {
   }
 
   return (
-    <div className="login login--una-columna">
-      <form className="tarjeta login__form" onSubmit={enviar}>
-        <p className="eyebrow">Verificación en dos pasos · {correo}</p>
-        <h2>Activa la verificación en dos pasos</h2>
+    <div className="acceso acceso--estrecho">
+      <form className="acceso__tarjeta acceso__form" onSubmit={enviar}>
+        <div className="acceso__marca"><Logo tamano={36} /><span>Centros de Interés</span></div>
+        <div>
+          <p className="eyebrow">Verificación en dos pasos</p>
+          <h2>Activa la verificación en dos pasos</h2>
+          <p className="acceso__cuenta">Cuenta: <strong>{correo}</strong></p>
+        </div>
         <p className="ayuda">Coordinación la necesita para entrar. Hazlo una sola vez:</p>
         <ol className="pasos">
           <li>Instala en tu celular una app autenticadora (Google Authenticator, Microsoft Authenticator u otra).</li>
@@ -61,7 +67,7 @@ export function ActivarVerificacion({ correo, alActivar, alSalir }: Props) {
 
         <label>
           Código de 6 dígitos
-          <input value={codigo} onChange={(e) => setCodigo(e.target.value)} inputMode="numeric"
+          <input className="campo-codigo" value={codigo} onChange={(e) => setCodigo(e.target.value)} inputMode="numeric"
             autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} placeholder="123456" required
             disabled={!datos} />
         </label>
@@ -69,7 +75,7 @@ export function ActivarVerificacion({ correo, alActivar, alSalir }: Props) {
         <button className="boton boton--primario" disabled={!datos || cargando}>
           {cargando ? 'Verificando…' : 'Activar y entrar'}
         </button>
-        <button type="button" className="boton boton--texto" onClick={alSalir}>Salir</button>
+        <button type="button" className="boton acceso__salir" onClick={alSalir}><IconoSalir /> Salir</button>
       </form>
     </div>
   );

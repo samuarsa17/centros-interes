@@ -8,6 +8,7 @@ import type { InscripcionEstudiante } from '../data/inscripcion';
 import { esPreescolar, etiquetaGrado } from '../data/grados';
 import { estadoInscripcion, textoEstado, type FechasInscripcion } from '../lib/inscripcion';
 import type { Estudiante, OfertaPublica, Preferencias } from '../types';
+import { IconoAbajo, IconoArriba, IconoQuitar } from './Iconos';
 
 const ORDINAL = ['1.ª opción', '2.ª opción', '3.ª opción'];
 /** Cada cuánto se vuelven a leer las fechas y se recalcula el estado de la inscripción. */
@@ -85,7 +86,7 @@ export function SeleccionPreferencias({ fuente }: { fuente: InscripcionEstudiant
     return (
       <section className="contenido">
         {encabezado}
-        <div className="tarjeta vacio">
+        <div className="tarjeta tarjeta--nota">
           <h2>Tu Centro de Interés lo asigna tu docente</h2>
           <p>En preescolar, las docentes titulares eligen un mismo Centro de Interés para todo el grupo.
             No necesitas hacer ninguna selección.</p>
@@ -162,15 +163,19 @@ export function SeleccionPreferencias({ fuente }: { fuente: InscripcionEstudiant
                 </span>
                 {id && abierta && (
                   <span className="ranking__acciones">
-                    <button type="button" aria-label="Subir" disabled={i === 0 || guardando} onClick={() => mover(i, -1)}>↑</button>
-                    <button type="button" aria-label="Bajar" disabled={i === elegidas.length - 1 || guardando} onClick={() => mover(i, 1)}>↓</button>
-                    <button type="button" aria-label="Quitar" disabled={guardando} onClick={() => alternar(id)}>✕</button>
+                    <button type="button" className="ranking__boton" aria-label="Subir" title="Subir"
+                      disabled={i === 0 || guardando} onClick={() => mover(i, -1)}><IconoArriba /></button>
+                    <button type="button" className="ranking__boton" aria-label="Bajar" title="Bajar"
+                      disabled={i === elegidas.length - 1 || guardando} onClick={() => mover(i, 1)}><IconoAbajo /></button>
+                    <button type="button" className="ranking__boton ranking__boton--quitar" aria-label="Quitar" title="Quitar"
+                      disabled={guardando} onClick={() => alternar(id)}><IconoQuitar /></button>
                   </span>
                 )}
               </li>
             );
           })}
-          <li className="ranking__pie">
+          {/* En celular, con opciones elegidas, el pie (mensaje + Guardar) queda fijo abajo para tenerlo siempre a mano. */}
+          <li className={abierta && elegidas.length > 0 ? 'ranking__pie ranking__pie--fijo' : 'ranking__pie'}>
             {mensaje && <p className={`alerta alerta--${mensaje.tipo}`} role="status">{mensaje.texto}</p>}
             {abierta && (
               <button className="boton boton--primario" disabled={!completo || sinCambios || guardando} onClick={guardar}>

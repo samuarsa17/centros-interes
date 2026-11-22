@@ -9,6 +9,9 @@ import { descargarPlantilla, leerExcelEstudiantes, type ResultadoImportacion } f
 import {
   agruparPorSalon, armarTarjetas, crearEnLotes, descripcionSalon, type Tarjeta,
 } from '../lib/creacionCuentas';
+import { paginar } from '../lib/paginacion';
+import { IconoAgregar, IconoDescargar, IconoLlave, IconoSubir } from './Iconos';
+import { Paginacion } from './Paginacion';
 import { SeccionInscripcion } from './SeccionInscripcion';
 import { TarjetasCuentas } from './TarjetasCuentas';
 import type { Estudiante, EstudianteRegistrado, ResultadoCuenta } from '../types';
@@ -23,6 +26,14 @@ interface VistaTarjetas {
 
 type Aviso = { tipo: 'exito' | 'error' | 'aviso'; texto: string };
 
+type Pestana = 'salones' | 'importar' | 'inscripcion';
+const PESTANAS: { id: Pestana; titulo: string }[] = [
+  { id: 'salones', titulo: 'Salones y cuentas' },
+  { id: 'importar', titulo: 'Importar Excel' },
+  { id: 'inscripcion', titulo: 'Inscripción' },
+];
+const SALONES_POR_PAGINA = 10;
+
 export function AdminImportar() {
   const [lista, setLista] = useState<EstudianteRegistrado[]>([]);
   const [errorCarga, setErrorCarga] = useState('');
@@ -34,6 +45,9 @@ export function AdminImportar() {
   const [ocupado, setOcupado] = useState('');
   const [aRestablecer, setARestablecer] = useState<EstudianteRegistrado | null>(null);
   const [vistaTarjetas, setVistaTarjetas] = useState<VistaTarjetas | null>(null);
+  const [pestana, setPestana] = useState<Pestana>('salones');
+  const [grado, setGrado] = useState('todos');
+  const [numeroPagina, setNumeroPagina] = useState(1);
 
   const recargar = useCallback(async () => {
     try {
@@ -124,6 +138,8 @@ export function AdminImportar() {
 
   const porGrado = GRADOS.map((g) => ({ ...g, n: lista.filter((e) => e.grado === g.codigo).length })).filter((g) => g.n > 0);
   const conCuenta = lista.filter((e) => e.conCuenta).length;
+  const salonesFiltrados = grado === 'todos' ? salones : salones.filter((s) => s.salon.grado === grado);
+  const pagina = paginar(salonesFiltrados, numeroPagina, SALONES_POR_PAGINA);
 
   return (
     <section className="contenido">
@@ -132,26 +148,50 @@ export function AdminImportar() {
           <p className="eyebrow">Coordinación</p>
           <h1>Estudiantes y cuentas</h1>
         </div>
-        {import.meta.env.VITE_DEMO_EN_LINEA === '1'
-          ? <span className="ayuda">En la demo en línea la descarga de la plantilla está desactivada.</span>
-          : <button className="boton" onClick={() => descargarPlantilla()}>Descargar plantilla</button>}
       </header>
 
+      <div className="resumen resumen--tarjetas">
+        <div className="resumen__tarjeta resumen__tarjeta--total"><strong>{lista.length}</strong><span>estudiantes cargados</span></div>
+        <div className="resumen__tarjeta resumen__tarjeta--activos"><strong>{conCuenta}</strong><span>con cuenta</span></div>
+        <div className="resumen__tarjeta resumen__tarjeta--aviso"><strong>{todosSinCuenta.length}</strong><span>sin cuenta</span></div>
+      </div>
+
       {errorCarga && <p className="alerta alerta--error" role="alert">{errorCarga}</p>}
+      {aviso && <p className={`alerta alerta--${aviso.tipo}`} role="status">{aviso.texto}</p>}
+      {ocupado && <p className="alerta alerta--aviso" role="status">{ocupado}</p>}
 
-      <SeccionInscripcion />
+      {/* Pestañas: se ve una sección a la vez. Las tres quedan montadas (solo se ocultan), así no se pierde
+          lo que se estaba escribiendo al cambiar de pestaña. */}
+      <div className="pestanas" role="tablist" aria-label="Secciones de estudiantes">
+        {PESTANAS.map((p) => (
+          <button key={p.id} type="button" role="tab" id={`pestana-${p.id}`} aria-controls={`panel-${p.id}`}
+            aria-selected={pestana === p.id} className={`pestana${pestana === p.id ? ' pestana--activa' : ''}`}
+            onClick={() => setPestana(p.id)}>
+            {p.titulo}
+          </button>
+        ))}
+      </div>
 
+      <div role="tabpanel" id="panel-inscripcion" aria-labelledby="pestana-inscripcion" hidden={pestana !== 'inscripcion'}>
+        <SeccionInscripcion />
+      </div>
+
+      <div role="tabpanel" id="panel-importar" aria-labelledby="pestana-importar" hidden={pestana !== 'importar'}>
       <div className="tarjeta pasos">
         <ol>
           <li>Descarga la plantilla o usa tu Excel con las columnas <strong>APELLIDOS, NOMBRES, CÓDIGO INSTITUCIONAL, GRADO, GRUPO y JORNADA</strong>.</li>
           <li>Selecciona el archivo. La aplicación revisa cada fila antes de guardar.</li>
           <li>Revisa el resultado y confirma. Las filas con errores no se importan.</li>
         </ol>
-        <label className={`boton boton--primario cargar${errorCarga || ocupado ? ' boton--desactivado' : ''}`}>
-          {leyendo ? 'Leyendo…' : 'Seleccionar archivo Excel'}
-          <input type="file" accept=".xlsx" onChange={alSeleccionar} hidden disabled={!!errorCarga || !!ocupado} />
-        </label>
-        {aviso && <p className={`alerta alerta--${aviso.tipo}`} role="status">{aviso.texto}</p>}
+        <div className="pasos__botones">
+          {import.meta.env.VITE_DEMO_EN_LINEA === '1'
+            ? <span className="ayuda">En la demo en línea la descarga de la plantilla está desactivada.</span>
+            : <button type="button" className="boton" onClick={() => descargarPlantilla()}><IconoDescargar /> Descargar plantilla</button>}
+          <label className={`boton boton--primario cargar${errorCarga || ocupado ? ' boton--desactivado' : ''}`}>
+            <IconoSubir /> {leyendo ? 'Leyendo…' : 'Seleccionar archivo Excel'}
+            <input type="file" accept=".xlsx" onChange={alSeleccionar} hidden disabled={!!errorCarga || !!ocupado} />
+          </label>
+        </div>
         {guardado && guardado.repetidos.length > 0 && (
           <details open className="errores">
             <summary>No guardados ({guardado.repetidos.length})</summary>
@@ -204,24 +244,31 @@ export function AdminImportar() {
           )}
         </div>
       )}
+      </div>
+
+      <div role="tabpanel" id="panel-salones" aria-labelledby="pestana-salones" hidden={pestana !== 'salones'}>
+      <div className="barra-lista">
+        <div className="filtros filtros--tarjetas">
+          <label>Grado
+            <select value={grado} onChange={(e) => { setGrado(e.target.value); setNumeroPagina(1); }}>
+              <option value="todos">Todos ({lista.length})</option>
+              {porGrado.map((g) => <option key={g.codigo} value={g.codigo}>{g.etiqueta} ({g.n})</option>)}
+            </select>
+          </label>
+        </div>
+        <button type="button" className="boton boton--primario barra-lista__agregar" disabled={todosSinCuenta.length === 0 || !!ocupado}
+          onClick={() => crearCuentas(todosSinCuenta, 'Cuentas creadas (todos los salones)')}>
+          <IconoAgregar /> Crear cuentas a todos los que no tienen ({todosSinCuenta.length})
+        </button>
+      </div>
 
       <div className="tarjeta">
-        <div className="cabecera">
-          <div>
-            <h2>Estudiantes cargados ({lista.length})</h2>
-            <p className="ayuda">{conCuenta} con cuenta · {todosSinCuenta.length} sin cuenta (sin contar preescolar, que no necesita).</p>
-          </div>
-          <button className="boton boton--primario" disabled={todosSinCuenta.length === 0 || !!ocupado}
-            onClick={() => crearCuentas(todosSinCuenta, 'Cuentas creadas (todos los salones)')}>
-            Crear cuentas a todos los que no tienen ({todosSinCuenta.length})
-          </button>
-        </div>
-        {ocupado && <p className="alerta alerta--aviso" role="status">{ocupado}</p>}
-        <div className="chips-grado">
-          {porGrado.map((g) => <span key={g.codigo} className="chip">{g.etiqueta}: {g.n}</span>)}
-        </div>
+        <p className="ayuda">Abre un salón para ver sus estudiantes. Preescolar no necesita cuenta: no se cuenta en «sin cuenta».</p>
+        {pagina.total === 0 && (
+          <p className="vacio">{lista.length === 0 && !errorCarga ? 'Todavía no hay estudiantes cargados. Usa la pestaña «Importar Excel».' : 'No hay salones con este filtro.'}</p>
+        )}
 
-        {salones.map((s) => (
+        {pagina.elementos.map((s) => (
           <details key={s.clave} className="salon">
             <summary>
               <strong>{descripcionSalon(s.salon)}</strong>
@@ -232,13 +279,15 @@ export function AdminImportar() {
               <div className="salon__acciones">
                 <button className="boton boton--primario" disabled={!!ocupado}
                   onClick={() => crearCuentas(s.sinCuenta, `Cuentas creadas · ${descripcionSalon(s.salon)}`)}>
-                  Crear cuentas ({s.sinCuenta.length})
+                  <IconoAgregar /> Crear cuentas ({s.sinCuenta.length})
                 </button>
               </div>
             )}
             <TablaSalon datos={s.estudiantes} ocupado={!!ocupado} alRestablecer={setARestablecer} />
           </details>
         ))}
+        <Paginacion pagina={pagina} nombre="salones" onCambiar={setNumeroPagina} />
+      </div>
       </div>
 
       {aRestablecer && (
@@ -284,9 +333,12 @@ function TablaSalon({ datos, ocupado, alRestablecer }: {
               <td data-label="Cuenta">{marcaCuenta(e)}</td>
               <td>
                 {e.conCuenta && (
-                  <button className="boton boton--texto" disabled={ocupado} onClick={() => alRestablecer(e)}>
-                    Restablecer contraseña
-                  </button>
+                  <div className="acciones">
+                    <button type="button" className="accion accion--editar" disabled={ocupado} onClick={() => alRestablecer(e)}
+                      title="Restablecer contraseña" aria-label={`Restablecer la contraseña de ${e.nombres} ${e.apellidos}`}>
+                      <IconoLlave />
+                    </button>
+                  </div>
                 )}
               </td>
             </tr>

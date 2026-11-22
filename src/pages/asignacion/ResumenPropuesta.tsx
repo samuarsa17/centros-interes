@@ -25,14 +25,16 @@ export function ResumenPropuesta({ propuesta, datos, pendientes }: {
           <strong>{propuesta.proporcionalPorGrupo ? 'sí' : 'no'}</strong>
         </p>
         <p className="ayuda">Anota la semilla: con los mismos datos y la misma semilla se obtiene exactamente el mismo resultado.</p>
-        <div className="resumen">
-          <div><strong>{resumen.primeraOpcion}</strong><span>1.ª opción</span></div>
-          <div><strong>{resumen.segundaOpcion}</strong><span>2.ª opción</span></div>
-          <div><strong>{resumen.terceraOpcion}</strong><span>3.ª opción</span></div>
-          <div><strong>{resumen.preescolar}</strong><span>preescolar (asignado por salón)</span></div>
-          <div><strong>{resumen.manuales}</strong><span>ajustes manuales</span></div>
-          <div className={pendientes > 0 ? 'resumen--aviso' : ''}><strong>{pendientes}</strong><span>pendientes</span></div>
-          <div><strong>{datos.estudiantes.length}</strong><span>estudiantes en total</span></div>
+        <div className="resumen resumen--tarjetas resumen--rejilla">
+          <div className="resumen__tarjeta resumen__tarjeta--total"><strong>{datos.estudiantes.length}</strong><span>estudiantes en total</span></div>
+          <div className="resumen__tarjeta"><strong>{resumen.primeraOpcion}</strong><span>1.ª opción</span></div>
+          <div className="resumen__tarjeta"><strong>{resumen.segundaOpcion}</strong><span>2.ª opción</span></div>
+          <div className="resumen__tarjeta"><strong>{resumen.terceraOpcion}</strong><span>3.ª opción</span></div>
+          <div className="resumen__tarjeta"><strong>{resumen.preescolar}</strong><span>preescolar (asignado por salón)</span></div>
+          <div className="resumen__tarjeta"><strong>{resumen.manuales}</strong><span>ajustes manuales</span></div>
+          <div className={`resumen__tarjeta ${pendientes > 0 ? 'resumen__tarjeta--aviso' : 'resumen__tarjeta--inactivos'}`}>
+            <strong>{pendientes}</strong><span>pendientes</span>
+          </div>
         </div>
         {(propuesta.advertencias.length > 0 || noIncluidos > 0) && (
           <div className="alerta alerta--aviso" role="status">

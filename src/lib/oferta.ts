@@ -1,12 +1,13 @@
 // Reglas puras para EDITAR la oferta (cupo, docente líder y activar/desactivar).
 // Las usan la pantalla (para avisar antes) y la capa de datos (antes de enviar). La base de datos decide al final.
+// Los docentes se crean y editan en la pantalla "Docentes"; aquí solo se ELIGE uno existente.
 
 import type { EstadoOferta, Oferta } from '../types';
 
 export interface CambiosOferta {
   cupo: number;
-  /** Nombre del docente líder; null = sin docente. */
-  docente: string | null;
+  /** Docente líder elegido de la lista (teachers.id); null = sin docente. */
+  docenteId: number | null;
   activa: boolean;
 }
 
@@ -30,23 +31,6 @@ export function estadoOferta(activa: boolean, conDocente: boolean): EstadoOferta
   return conDocente ? 'inactivo' : 'por_definir';
 }
 
-/** Espacios repetidos fuera; null si queda vacío. */
-export function limpiarDocente(nombre: string | null): string | null {
-  const limpio = (nombre ?? '').replace(/\s+/g, ' ').trim();
-  return limpio === '' ? null : limpio;
-}
-
-/** Para comparar nombres: sin tildes, sin mayúsculas y sin espacios repetidos. */
-export function claveDocente(nombre: string): string {
-  return nombre.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
-}
-
-/** El docente ya registrado con ese nombre (sin importar tildes ni mayúsculas), o undefined si es nuevo. */
-export function buscarDocente<T extends { nombre: string }>(nombre: string, docentes: readonly T[]): T | undefined {
-  const clave = claveDocente(nombre);
-  return docentes.find((d) => claveDocente(d.nombre) === clave);
-}
-
 /**
  * Por qué no se puede hacer el cambio (null = se puede). Reglas aprobadas:
  * 1. Con la propuesta aprobada, la oferta es de solo lectura.
@@ -63,9 +47,25 @@ export function errorCambioOferta(actual: Pick<Oferta, 'nombre'>, cambios: Cambi
   if (!cambios.activa && ctx.asignados > 0) {
     return `No puedes desactivar «${actual.nombre}»: tiene ${ctx.asignados} estudiantes asignados en la propuesta actual.`;
   }
-  if (cambios.activa && limpiarDocente(cambios.docente) === null) {
-    return 'Para activar el centro, escribe el docente líder. Sin docente queda "Por definir".';
+  if (cambios.activa && cambios.docenteId === null) {
+    return 'Para activar el centro, elige el docente líder. Sin docente queda "Por definir".';
   }
+  return null;
+}
+
+/**
+ * El docente elegido debe existir y estar activo. Se permite conservar el docente que el centro ya tenía
+ * aunque esté inactivo (para no perderlo al abrir la ventana). null = sirve.
+ */
+export function errorDocenteElegido(
+  docenteId: number | null,
+  docenteActualId: number | null,
+  docentes: readonly { id: number; activo: boolean }[],
+): string | null {
+  if (docenteId === null || docenteId === docenteActualId) return null;
+  const d = docentes.find((x) => x.id === docenteId);
+  if (!d) return 'Ese docente no existe. Recarga la página e inténtalo de nuevo.';
+  if (!d.activo) return 'Ese docente está inactivo. Actívalo primero en Docentes.';
   return null;
 }
 

@@ -4,8 +4,11 @@ import { SeleccionPreferencias } from './pages/SeleccionPreferencias';
 import { AdminOferta } from './pages/AdminOferta';
 import { AdminImportar } from './pages/AdminImportar';
 import { AdminAsignacion } from './pages/AdminAsignacion';
+import { AdminDocentes } from './pages/AdminDocentes';
 import { VerificarCodigo } from './pages/VerificarCodigo';
 import { ActivarVerificacion } from './pages/ActivarVerificacion';
+import { IconoSalir } from './pages/Iconos';
+import { Logo } from './pages/Logo';
 import { repositorio } from './data/repositorio';
 import { inscripcionDemo, inscripcionReal } from './data/inscripcion';
 import {
@@ -16,12 +19,13 @@ import { MODO_DEMO } from './lib/supabase';
 import { MENSAJE_SIN_PERMISOS } from './lib/acceso';
 import type { Sesion } from './types';
 
-type VistaAdmin = 'oferta' | 'importar' | 'asignacion';
+type VistaAdmin = 'oferta' | 'importar' | 'asignacion' | 'docentes';
 
 const VISTAS: Record<VistaAdmin, ComponentType> = {
   oferta: AdminOferta,
   importar: AdminImportar,
   asignacion: AdminAsignacion,
+  docentes: AdminDocentes,
 };
 
 export default function App() {
@@ -145,9 +149,9 @@ function Marco({ menu, alSalir, pie, children }: { menu?: ReactNode; alSalir: ()
   return (
     <div className="app">
       <nav className="barra">
-        <span className="barra__marca">Centros de Interés</span>
+        <span className="barra__marca"><Logo /><span className="barra__nombre">Centros de Interés</span></span>
         {menu}
-        <button className="barra__salir" onClick={alSalir}>Salir</button>
+        <button type="button" className="barra__salir" onClick={alSalir}><IconoSalir /> Salir</button>
       </nav>
       <main>{children}</main>
       <footer className="pie">{pie}</footer>
@@ -161,6 +165,7 @@ function MenuAdmin({ vista, alCambiar }: { vista: VistaAdmin; alCambiar: (v: Vis
       <button className={vista === 'oferta' ? 'activo' : ''} onClick={() => alCambiar('oferta')}>Oferta</button>
       <button className={vista === 'importar' ? 'activo' : ''} onClick={() => alCambiar('importar')}>Estudiantes</button>
       <button className={vista === 'asignacion' ? 'activo' : ''} onClick={() => alCambiar('asignacion')}>Asignación</button>
+      <button className={vista === 'docentes' ? 'activo' : ''} onClick={() => alCambiar('docentes')}>Docentes</button>
     </div>
   );
 }

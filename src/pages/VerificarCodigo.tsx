@@ -1,6 +1,8 @@
 // Coordinación con la verificación en dos pasos ya activada: pide el código de 6 dígitos.
 import { useState, type FormEvent } from 'react';
 import { verificarCodigo, type EstadoAcceso } from '../data/autenticacion';
+import { IconoSalir } from './Iconos';
+import { Logo } from './Logo';
 
 interface Props {
   correo: string;
@@ -28,20 +30,24 @@ export function VerificarCodigo({ correo, alVerificar, alSalir }: Props) {
   }
 
   return (
-    <div className="login login--una-columna">
-      <form className="tarjeta login__form" onSubmit={enviar}>
-        <p className="eyebrow">Verificación en dos pasos · {correo}</p>
-        <h2>Escribe el código de tu app autenticadora</h2>
+    <div className="acceso acceso--estrecho">
+      <form className="acceso__tarjeta acceso__form" onSubmit={enviar}>
+        <div className="acceso__marca"><Logo tamano={36} /><span>Centros de Interés</span></div>
+        <div>
+          <p className="eyebrow">Verificación en dos pasos</p>
+          <h2>Escribe el código de tu app autenticadora</h2>
+          <p className="acceso__cuenta">Cuenta: <strong>{correo}</strong></p>
+        </div>
         <p className="ayuda">Abre la app (Google Authenticator, Microsoft Authenticator u otra) y escribe los 6 dígitos
           de “Centros de Interés”.</p>
         <label>
           Código de 6 dígitos
-          <input value={codigo} onChange={(e) => setCodigo(e.target.value)} inputMode="numeric"
+          <input className="campo-codigo" value={codigo} onChange={(e) => setCodigo(e.target.value)} inputMode="numeric"
             autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} placeholder="123456" required autoFocus />
         </label>
         {error && <p className="alerta alerta--error" role="alert">{error}</p>}
         <button className="boton boton--primario" disabled={cargando}>{cargando ? 'Verificando…' : 'Verificar'}</button>
-        <button type="button" className="boton boton--texto" onClick={alSalir}>Salir</button>
+        <button type="button" className="boton acceso__salir" onClick={alSalir}><IconoSalir /> Salir</button>
       </form>
     </div>
   );

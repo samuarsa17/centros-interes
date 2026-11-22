@@ -3,6 +3,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { etiquetaGrado } from '../../data/grados';
 import type { Estudiante } from '../../types';
+import { IconoAsignar } from '../Iconos';
 import { etiquetaJornada, listarPendientes, type Datos } from './comun';
 
 export function Pendientes({ datos, puedeAjustar, ajustando, onAjustar, panel }: {
@@ -43,7 +44,12 @@ export function Pendientes({ datos, puedeAjustar, ajustando, onAjustar, panel }:
                         {!incluidos.has(e.codigo)
                           ? <span className="sutil">Genera la propuesta de nuevo para incluirlo</span>
                           : ajustando !== e.codigo && (
-                            <button className="boton boton--texto" onClick={() => onAjustar(e.codigo)}>Asignar</button>
+                            <div className="acciones">
+                              <button type="button" className="accion accion--editar" onClick={() => onAjustar(e.codigo)}
+                                title="Asignar un centro" aria-label={`Asignar un centro a ${e.apellidos} ${e.nombres}`}>
+                                <IconoAsignar />
+                              </button>
+                            </div>
                           )}
                       </td>
                     )}
