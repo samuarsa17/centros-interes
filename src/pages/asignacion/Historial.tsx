@@ -32,7 +32,7 @@ export function Historial({ datos }: { datos: Datos }) {
                 return (
                   <tr key={c.id}>
                     <td data-label="Fecha">{fechaHora(c.fecha)}</td>
-                    <td data-label="Quién">{c.usuario}</td>
+                    <td data-label="Quién"><span className="correo">{c.usuario}</span></td>
                     <td data-label="Tipo"><span className={`chip chip--cambio-${c.tipo}`}>{TIPOS[c.tipo]}</span></td>
                     <td data-label="Estudiante">
                       {c.codigo ? <>{e ? `${e.apellidos} ${e.nombres}` : ''} <span className="sutil">{c.codigo}</span></> : '—'}

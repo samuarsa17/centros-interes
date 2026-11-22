@@ -22,6 +22,9 @@ const resultado: Pick<ResultadoAsignacion, 'asignaciones' | 'pendientes'> = {
   ],
 };
 
+const YO = { id: 'yo', correo: 'yo@colegio.invalid' };
+const YO_TEXTO = 'yo@colegio.invalid (tú)';
+
 describe('aJsonPropuesta (resultado del algoritmo → jsonb de guardar_propuesta)', () => {
   const json = aJsonPropuesta(resultado, ids);
   const de = (id: number) => json.find((e) => e.student_id === id);
@@ -107,25 +110,37 @@ describe('de la base de datos a la app', () => {
 
   it('ida y vuelta: lo que se guarda se lee igual', () => {
     const filas = aJsonPropuesta(resultado, ids).map((e): FilaAsignacion => ({ ...e }));
-    const p = propuestaDesdeFilas(corrida, filas, codigos, 'yo');
+    const p = propuestaDesdeFilas(corrida, filas, codigos, YO);
     expect(p.asignaciones.map((a) => a.codigo)).toEqual(['A', 'B', 'C', 'D', 'P', 'Q']);
     expect(p.asignaciones.find((a) => a.codigo === 'B')).toMatchObject({ ofertaId: 11, origen: 'algoritmo', ronda: 2 });
     expect(p.asignaciones.find((a) => a.codigo === 'P')).toMatchObject({ ofertaId: 20, origen: 'preescolar' });
     expect(p.asignaciones.find((a) => a.codigo === 'D')).toMatchObject({ ofertaId: null, motivoPendiente: 'sin_cupo' });
-    expect(p).toMatchObject({ estado: 'borrador', semilla: 12345, proporcionalPorGrupo: true, generadaPor: 'Tú', aprobadaEn: null });
+    expect(p).toMatchObject({ estado: 'borrador', semilla: 12345, proporcionalPorGrupo: true, generadaPor: YO_TEXTO, aprobadaEn: null });
   });
 
   it('propuesta aprobada por otra cuenta', () => {
-    const p = propuestaDesdeFilas({ ...corrida, status: 'approved', approved_by: 'otra', approved_at: '2026-11-20T16:00:00+00:00' }, [], codigos, 'yo');
+    const p = propuestaDesdeFilas({ ...corrida, status: 'approved', approved_by: 'otra', approved_at: '2026-11-20T16:00:00+00:00' }, [], codigos, YO);
     expect(p).toMatchObject({ estado: 'aprobada', aprobadaPor: 'Coordinación', aprobadaEn: '2026-11-20T16:00:00+00:00' });
   });
 
   it('nombreUsuario y esMotivoPendiente', () => {
-    expect(nombreUsuario('yo', 'yo')).toBe('Tú');
-    expect(nombreUsuario('otra', 'yo')).toBe('Coordinación');
+    expect(nombreUsuario('yo', YO)).toBe(YO_TEXTO);
+    expect(nombreUsuario('yo', { id: 'yo', correo: '' })).toBe('Tú');
+    expect(nombreUsuario('otra', YO)).toBe('Coordinación');
     expect(nombreUsuario(null, null)).toBe('Coordinación');
     expect(esMotivoPendiente('sin_preferencias')).toBe(true);
     expect(esMotivoPendiente('Sin cupo')).toBe(false);
+  });
+});
+
+describe('nombreUsuario con la lista de cuentas de coordinación', () => {
+  const yo = { ...YO, correos: new Map([['otra', 'otra@colegio.invalid']]) };
+  it('otra cuenta de la lista: su correo, sin "(tú)"', () => {
+    expect(nombreUsuario('otra', yo)).toBe('otra@colegio.invalid');
+  });
+  it('cuenta que no está en la lista o sin autor: "Coordinación"', () => {
+    expect(nombreUsuario('borrada', yo)).toBe('Coordinación');
+    expect(nombreUsuario(null, yo)).toBe('Coordinación');
   });
 });
 
@@ -136,13 +151,13 @@ describe('historialDesdeFilas (solo ajustes manuales)', () => {
     { id: 8, student_id: 1, previous_offering_id: 10, new_offering_id: 12, change_reason: 'Pidió cambio',
       changed_at: '2026-11-20T15:00:00+00:00', changed_by: 'otra' },
   ];
-  const h = historialDesdeFilas(cambios, codigos, 'yo');
+  const h = historialDesdeFilas(cambios, codigos, YO);
 
   it('todo es ajuste, del más reciente al más antiguo', () => {
     expect(h.map((c) => [c.tipo, c.id])).toEqual([['ajuste', 8], ['ajuste', 7]]);
   });
   it('estudiante, cambio, motivo y quién', () => {
-    expect(h[1]).toMatchObject({ codigo: 'B', ofertaAnteriorId: null, ofertaNuevaId: 11, motivo: 'Cambio por salud', usuario: 'Tú' });
+    expect(h[1]).toMatchObject({ codigo: 'B', ofertaAnteriorId: null, ofertaNuevaId: 11, motivo: 'Cambio por salud', usuario: YO_TEXTO });
     expect(h[0]).toMatchObject({ codigo: 'A', usuario: 'Coordinación' });
   });
 });
@@ -158,7 +173,7 @@ describe('eventosDesdeFilas (historial de la propuesta)', () => {
     { id: 6, run_id: null, event: 'generada', reason: null, created_by: null, created_at: '2026-11-19T09:00:00+00:00' },
     { id: 7, run_id: 2, event: 'borrada', reason: null, created_by: 'yo', created_at: '2026-11-20T14:00:00+00:00' },
   ];
-  const e = eventosDesdeFilas(filas, corridas, 'yo');
+  const e = eventosDesdeFilas(filas, corridas, YO);
 
   it('conserva TODAS las aprobaciones y reaperturas, del más reciente al más antiguo', () => {
     expect(e.map((x) => [x.id, x.evento])).toEqual([
@@ -175,7 +190,7 @@ describe('eventosDesdeFilas (historial de la propuesta)', () => {
     expect(e.find((x) => x.id === 2)!.detalle).toBeNull(); // solo las generaciones llevan detalle
   });
   it('motivo de la reapertura y quién', () => {
-    expect(e.find((x) => x.id === 3)).toMatchObject({ motivo: 'Faltaba un salón', usuario: 'Tú' });
+    expect(e.find((x) => x.id === 3)).toMatchObject({ motivo: 'Faltaba un salón', usuario: YO_TEXTO });
     expect(e.find((x) => x.id === 2)).toMatchObject({ motivo: null, usuario: 'Coordinación' });
   });
 });

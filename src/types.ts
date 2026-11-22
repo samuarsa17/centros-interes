@@ -148,7 +148,7 @@ export interface EventoPropuesta {
   motivo: string | null;
   /** En las generaciones: semilla y reparto proporcional; null si la corrida ya no existe. */
   detalle: string | null;
-  /** "Tú" o "Coordinación". */
+  /** "correo (tú)", el correo de otra cuenta o "Coordinación" (ver nombreUsuario). */
   usuario: string;
   /** ISO 8601 (UTC). */
   fecha: string;

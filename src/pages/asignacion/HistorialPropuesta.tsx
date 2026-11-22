@@ -28,7 +28,7 @@ export function HistorialPropuesta({ datos }: { datos: Datos }) {
                 <tr key={e.id}>
                   <td data-label="Fecha">{fechaHora(e.fecha)}</td>
                   <td data-label="Qué pasó"><span className={`chip chip--evento-${e.evento}`}>{EVENTOS[e.evento]}</span></td>
-                  <td data-label="Quién">{e.usuario}</td>
+                  <td data-label="Quién"><span className="correo">{e.usuario}</span></td>
                   <td data-label="Motivo">
                     {e.motivo ?? (e.detalle ? <span className="sutil">{e.detalle}</span> : '—')}
                   </td>

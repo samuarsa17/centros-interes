@@ -321,6 +321,9 @@ fieldset.propuesta__controles:disabled { opacity: .6; }
 .resultado__cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; flex-wrap: wrap; }
 .resultado__dato { margin: 0; font-size: .95rem; }
 .preferencias { margin: .25rem 0 0; padding-left: 1.4rem; }
+.preferencias--tabla { margin: 0; padding-left: 1.2rem; }
+.centro-asignado { display: inline-flex; flex-direction: column; align-items: flex-start; gap: .25rem; }
+.correo { min-width: 0; overflow-wrap: anywhere; }
 .preferencia--obtenida { font-weight: 700; color: var(--primario); }
 .ajuste { display: flex; flex-direction: column; gap: .75rem; border: 2px solid var(--primario); border-radius: 10px; padding: 1rem; background: var(--primario-claro); margin-top: .25rem; }
 .ajuste__titulo { margin: 0; }

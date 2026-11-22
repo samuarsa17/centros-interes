@@ -12,7 +12,7 @@ import type { ResultadoAsignacion } from '../lib/asignacion';
 import { centrosDesdePropuesta, errorCentroSalon, salonesPreescolar } from '../lib/preescolar';
 import {
   aJsonPropuesta, eventosDesdeFilas, historialDesdeFilas, propuestaDesdeFilas,
-  type FilaAsignacion, type FilaCorrida, type FilaEvento, type FilaHistorial,
+  type CuentaActual, type FilaAsignacion, type FilaCorrida, type FilaEvento, type FilaHistorial,
 } from '../lib/propuesta';
 import { leerAnoActivo } from './anoEscolar';
 import { claveSalon } from './grados';
@@ -55,6 +55,19 @@ function leerEventos(anoId: number): Promise<FilaEvento[]> {
     .range(d, h), 'el historial de la propuesta');
 }
 
+/** La cuenta con sesión abierta (solo para mostrar quién hizo cada cambio; no decide permisos). */
+async function leerCuentaActual(): Promise<CuentaActual | null> {
+  const sb = obtenerSupabase();
+  const usuario = (await sb.auth.getSession()).data.session?.user;
+  if (!usuario) return null;
+  // Si la lista falla, la pantalla sigue funcionando: las otras cuentas salen como "Coordinación".
+  const { data, error } = await sb.rpc('cuentas_coordinacion');
+  const filas = error ? [] : (data as { id: string; correo: string | null }[]);
+  const correos = new Map<string, string>();
+  for (const f of filas) if (f.correo) correos.set(f.id, f.correo);
+  return { id: usuario.id, correo: usuario.email ?? '', correos };
+}
+
 class AsignacionSupabase implements RepositorioAsignacion {
   /** Lo último que se cargó: lo usan las validaciones previas y la conversión de códigos a ids. */
   private ultimo: DatosAsignacion | null = null;
@@ -68,12 +81,11 @@ class AsignacionSupabase implements RepositorioAsignacion {
   async cargar(): Promise<DatosAsignacion> {
     const sb = obtenerSupabase();
     const ano = await leerAnoActivo();
-    const [registrados, oferta, sesion] = await Promise.all([
+    const [registrados, oferta, yo] = await Promise.all([
       repoEstudiantes.listar(),
       leerOfertaSupabase(ano.id),
-      sb.auth.getSession(),
+      leerCuentaActual(),
     ]);
-    const yo = sesion.data.session?.user.id ?? null;
 
     // Todos los del año (también inactivos) para traducir ids; en la pantalla, solo los activos.
     const codigoPorId = new Map(registrados.map((e) => [e.id, e.codigo]));
@@ -177,13 +189,13 @@ class AsignacionSupabase implements RepositorioAsignacion {
   async listarEventosPropuesta(): Promise<EventoPropuesta[]> {
     const sb = obtenerSupabase();
     const ano = await leerAnoActivo();
-    const [filas, corridas, sesion] = await Promise.all([
+    const [filas, corridas, yo] = await Promise.all([
       leerEventos(ano.id),
       leerTodo<FilaCorrida>((d, h) => sb.from('assignment_runs').select(COLUMNAS_CORRIDA)
         .eq('school_year_id', ano.id).order('id').range(d, h), 'las propuestas'),
-      sb.auth.getSession(),
+      leerCuentaActual(),
     ]);
-    return eventosDesdeFilas(filas, corridas, sesion.data.session?.user.id ?? null);
+    return eventosDesdeFilas(filas, corridas, yo);
   }
 
   async aprobar(): Promise<void> {

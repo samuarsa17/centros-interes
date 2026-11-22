@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { estudiantes, type ResultadoGuardado } from '../data/estudiantes';
+import { inscritos, type Inscrito } from '../data/inscritos';
 import { GRADOS, esPreescolar, etiquetaGrado } from '../data/grados';
 import { descargarPlantilla, leerExcelEstudiantes, type ResultadoImportacion } from '../lib/excel';
 import {
@@ -33,10 +34,15 @@ const PESTANAS: { id: Pestana; titulo: string }[] = [
   { id: 'inscripcion', titulo: 'Inscripción' },
 ];
 const SALONES_POR_PAGINA = 10;
+/** Cada cuánto se vuelve a leer lo que guardaron los estudiantes. */
+const ACTUALIZAR_CADA_MS = 30_000;
 
 export function AdminImportar() {
   const [lista, setLista] = useState<EstudianteRegistrado[]>([]);
   const [errorCarga, setErrorCarga] = useState('');
+  /** null = todavía no se ha podido leer (no confundir con "nadie ha elegido"). */
+  const [centros, setCentros] = useState<ReadonlyMap<string, Inscrito> | null>(null);
+  const [errorCentros, setErrorCentros] = useState('');
   const [resultado, setResultado] = useState<ResultadoImportacion | null>(null);
   const [archivo, setArchivo] = useState('');
   const [leyendo, setLeyendo] = useState(false);
@@ -65,6 +71,28 @@ export function AdminImportar() {
       .then((l) => { if (vigente) setLista(l); })
       .catch((err: Error) => { if (vigente) setErrorCarga(err.message); });
     return () => { vigente = false; };
+  }, []);
+
+  // Lo que guardan los estudiantes aparece solo, sin recargar la página.
+  useEffect(() => {
+    let vigente = true;
+    const consulta = { enCurso: false };
+    async function leer() {
+      if (consulta.enCurso || document.hidden) return;
+      consulta.enCurso = true;
+      try {
+        const m = await inscritos.listar();
+        if (vigente) { setCentros(m); setErrorCentros(''); }
+      } catch {
+        if (vigente) setErrorCentros('No se pudieron actualizar los centros de los estudiantes. Se intentará de nuevo en 30 segundos.');
+      } finally {
+        consulta.enCurso = false;
+      }
+    }
+    void leer();
+    const reloj = setInterval(leer, ACTUALIZAR_CADA_MS);
+    document.addEventListener('visibilitychange', leer);
+    return () => { vigente = false; clearInterval(reloj); document.removeEventListener('visibilitychange', leer); };
   }, []);
 
   const salones = useMemo(() => agruparPorSalon(lista), [lista]);
@@ -157,6 +185,7 @@ export function AdminImportar() {
       </div>
 
       {errorCarga && <p className="alerta alerta--error" role="alert">{errorCarga}</p>}
+      {errorCentros && <p className="alerta alerta--error" role="alert">{errorCentros}</p>}
       {aviso && <p className={`alerta alerta--${aviso.tipo}`} role="status">{aviso.texto}</p>}
       {ocupado && <p className="alerta alerta--aviso" role="status">{ocupado}</p>}
 
@@ -263,7 +292,8 @@ export function AdminImportar() {
       </div>
 
       <div className="tarjeta">
-        <p className="ayuda">Abre un salón para ver sus estudiantes. Preescolar no necesita cuenta: no se cuenta en «sin cuenta».</p>
+        <p className="ayuda">Abre un salón para ver sus estudiantes. Preescolar no necesita cuenta: no se cuenta en «sin cuenta».
+          Los centros elegidos se actualizan solos cada 30 segundos.</p>
         {pagina.total === 0 && (
           <p className="vacio">{lista.length === 0 && !errorCarga ? 'Todavía no hay estudiantes cargados. Usa la pestaña «Importar Excel».' : 'No hay salones con este filtro.'}</p>
         )}
@@ -273,7 +303,7 @@ export function AdminImportar() {
             <summary>
               <strong>{descripcionSalon(s.salon)}</strong>
               <span className="sutil"> — {s.estudiantes.length} estudiantes
-                {esPreescolar(s.salon.grado) ? ' · preescolar (no necesita cuenta)' : ` · ${s.sinCuenta.length} sin cuenta`}</span>
+                {esPreescolar(s.salon.grado) ? ' · preescolar (no necesita cuenta)' : ` · ${s.sinCuenta.length} sin cuenta${textoEleccion(s.estudiantes, centros)}`}</span>
             </summary>
             {s.sinCuenta.length > 0 && (
               <div className="salon__acciones">
@@ -283,7 +313,7 @@ export function AdminImportar() {
                 </button>
               </div>
             )}
-            <TablaSalon datos={s.estudiantes} ocupado={!!ocupado} alRestablecer={setARestablecer} />
+            <TablaSalon datos={s.estudiantes} centros={centros} ocupado={!!ocupado} alRestablecer={setARestablecer} />
           </details>
         ))}
         <Paginacion pagina={pagina} nombre="salones" onCambiar={setNumeroPagina} />
@@ -317,13 +347,42 @@ function marcaCuenta(e: EstudianteRegistrado) {
     : <span className="chip chip--pendiente">Sin cuenta</span>;
 }
 
-function TablaSalon({ datos, ocupado, alRestablecer }: {
-  datos: EstudianteRegistrado[]; ocupado: boolean; alRestablecer: (e: EstudianteRegistrado) => void;
+/** " · 12 de 30 ya eligieron" (solo los activos). */
+function textoEleccion(datos: EstudianteRegistrado[], centros: ReadonlyMap<string, Inscrito> | null) {
+  if (!centros) return '';
+  const activos = datos.filter((e) => e.activo);
+  const n = activos.filter((e) => (centros.get(e.codigo)?.opciones.length ?? 0) > 0).length;
+  return ` · ${n} de ${activos.length} ya eligieron`;
+}
+
+function centrosElegidos(e: EstudianteRegistrado, centros: ReadonlyMap<string, Inscrito> | null) {
+  if (esPreescolar(e.grado)) return <span className="sutil">No elige</span>;
+  if (!centros) return <span className="sutil">—</span>;
+  const opciones = centros.get(e.codigo)?.opciones ?? [];
+  if (opciones.length === 0) return <span className="sutil">Aún no elige</span>;
+  return <ol className="preferencias preferencias--tabla">{opciones.map((nombre, i) => <li key={i}>{nombre}</li>)}</ol>;
+}
+
+function centroAsignado(e: EstudianteRegistrado, centros: ReadonlyMap<string, Inscrito> | null) {
+  if (!centros) return <span className="sutil">—</span>;
+  const a = centros.get(e.codigo)?.asignacion;
+  if (!a) return <span className="sutil">Sin asignar todavía</span>;
+  if (a.centro === null) return <span className="chip chip--pendiente">Pendiente</span>;
+  return (
+    <span className="centro-asignado">
+      {a.centro}
+      <span className={`chip chip--${a.estado}`}>{a.estado === 'aprobada' ? 'Aprobada' : 'Borrador'}</span>
+    </span>
+  );
+}
+
+function TablaSalon({ datos, centros, ocupado, alRestablecer }: {
+  datos: EstudianteRegistrado[]; centros: ReadonlyMap<string, Inscrito> | null; ocupado: boolean; alRestablecer: (e: EstudianteRegistrado) => void;
 }) {
   return (
     <div className="tabla-envoltura">
       <table className="tabla">
-        <thead><tr><th>Código</th><th>Apellidos</th><th>Nombres</th><th>Cuenta</th><th></th></tr></thead>
+        <thead><tr><th>Código</th><th>Apellidos</th><th>Nombres</th><th>Cuenta</th><th>Centros que eligió</th><th>Centro asignado</th><th></th></tr></thead>
         <tbody>
           {datos.map((e) => (
             <tr key={e.id}>
@@ -331,6 +390,8 @@ function TablaSalon({ datos, ocupado, alRestablecer }: {
               <td data-label="Apellidos" className="tabla__principal">{e.apellidos}</td>
               <td data-label="Nombres">{e.nombres}</td>
               <td data-label="Cuenta">{marcaCuenta(e)}</td>
+              <td data-label="Eligió">{centrosElegidos(e, centros)}</td>
+              <td data-label="Asignado">{centroAsignado(e, centros)}</td>
               <td>
                 {e.conCuenta && (
                   <div className="acciones">

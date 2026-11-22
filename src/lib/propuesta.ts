@@ -104,9 +104,23 @@ export function esMotivoPendiente(valor: unknown): valor is MotivoPendiente {
 
 const ORIGENES: Record<string, OrigenAsignacion> = { algorithm: 'algoritmo', preschool: 'preescolar', manual: 'manual' };
 
-/** Nombre para mostrar: "Tú" si fue la cuenta con sesión abierta; si no, "Coordinación". */
-export function nombreUsuario(uid: string | null, yo: string | null): string {
-  return uid !== null && uid === yo ? 'Tú' : 'Coordinación';
+/** La cuenta con la sesión abierta. */
+export interface CuentaActual {
+  id: string;
+  correo: string;
+  /** Correo de cada cuenta de coordinación, por id (RPC cuentas_coordinacion); vacío si no se pudo leer. */
+  correos?: ReadonlyMap<string, string>;
+}
+
+/**
+ * Quién hizo un cambio: el correo, con "(tú)", si fue la cuenta con sesión abierta.
+ * De otra cuenta, su correo según la lista de coordinación. Si no está (cuenta borrada, sin el rol o
+ * la lista no se pudo leer): "Coordinación".
+ */
+export function nombreUsuario(uid: string | null, yo: CuentaActual | null): string {
+  if (uid === null) return 'Coordinación';
+  if (uid !== yo?.id) return yo?.correos?.get(uid) ?? 'Coordinación';
+  return yo.correo ? `${yo.correo} (tú)` : 'Tú';
 }
 
 /** Una fila de assignments → asignación de la app. Devuelve null si el estudiante no está en el mapa. */
@@ -130,7 +144,7 @@ export function propuestaDesdeFilas(
   corrida: FilaCorrida,
   filas: readonly FilaAsignacion[],
   codigoPorId: ReadonlyMap<number, string>,
-  yo: string | null,
+  yo: CuentaActual | null,
 ): Propuesta {
   const aprobada = corrida.status === 'approved';
   return {
@@ -158,7 +172,7 @@ export function propuestaDesdeFilas(
 export function historialDesdeFilas(
   cambios: readonly FilaHistorial[],
   codigoPorId: ReadonlyMap<number, string>,
-  yo: string | null,
+  yo: CuentaActual | null,
 ): CambioHistorial[] {
   return cambios
     .map((c): CambioHistorial => ({
@@ -200,7 +214,7 @@ export function detalleGeneracion(semilla: number, proporcional: boolean): strin
 export function eventosDesdeFilas(
   filas: readonly FilaEvento[],
   corridas: readonly Pick<FilaCorrida, 'id' | 'seed' | 'proportional_by_group'>[],
-  yo: string | null,
+  yo: CuentaActual | null,
 ): EventoPropuesta[] {
   const corridaPor = new Map(corridas.map((r) => [r.id, r]));
   return filas
