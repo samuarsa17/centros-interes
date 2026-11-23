@@ -265,7 +265,22 @@ main { flex: 1; }
 .modal { position: fixed; inset: 0; background: var(--velo-modal); display: grid; place-items: center; padding: 1rem; z-index: 20; }
 .modal__caja { width: min(620px, 100%); max-height: 92vh; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; }
 .modal__acciones { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; flex-wrap: wrap; }
+.grados-elegir { display: flex; flex-direction: column; gap: .6rem; }
+.atajos { display: flex; flex-wrap: wrap; gap: .4rem; }
+.atajo { min-height: 2.25rem; padding: .3rem .8rem; border: 1px solid var(--borde); border-radius: 999px; background: var(--fondo); color: var(--texto); font: inherit; font-size: .88rem; cursor: pointer; }
+.atajo:hover { border-color: var(--primario); }
+.atajo--activo { background: var(--primario-claro); border-color: var(--primario); color: var(--primario); font-weight: 600; }
+.grados-casillas { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 0 .75rem; }
+.grados-casillas .casilla { padding: .35rem 0; }
+.campo-fijo { display: flex; flex-direction: column; gap: .3rem; font-size: .9rem; }
+.campo-fijo span { font-weight: 600; }
+.campo-fijo strong { font-weight: 400; padding: .6rem .75rem; min-height: 2.75rem; border: 1px dashed var(--borde); border-radius: 8px; background: var(--primario-claro); }
+@media (max-width: 480px) { .atajo { min-height: 2.75rem; } }
 .dos-columnas { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+/* En las ventanas, una lista con una opción muy larga no debe ensanchar la ventana. */
+.dos-columnas > * { min-width: 0; }
+.modal__caja label { min-width: 0; }
+.modal__caja select, .modal__caja input:not([type=checkbox]):not([type=radio]) { width: 100%; max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 @media (min-width: 560px) { .dos-columnas { grid-template-columns: 1fr 1fr; } }
 .grados { display: flex; flex-wrap: wrap; gap: .4rem; }
 .grado { flex-direction: row; align-items: center; gap: .3rem; border: 1px solid var(--borde); border-radius: 999px; padding: .3rem .7rem; cursor: pointer; font-weight: 500; }

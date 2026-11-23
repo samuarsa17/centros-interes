@@ -1,14 +1,15 @@
 // Capa de datos de la OFERTA de Centros de Interés (center_offerings + interest_centers + teachers + offering_grades).
 // - Modo real: Supabase (solo coordinación con aal2, por RLS).
 // - Modo demostración: RepositorioSimulado.
-// Solo se cambian el cupo, el docente líder y si está activa. Agregar centros o cambiar grados queda para después.
+// Se cambian el cupo, el docente líder y si está activa, y se agregan centros (crear_oferta). Cambiar grados queda para después.
 // El docente se ELIGE de la lista (los docentes se crean y editan en la pantalla "Docentes", src/data/docentes.ts).
 // Las pantallas nunca importan Supabase: usan `ofertas`.
 
 import { MODO_DEMO, obtenerSupabase } from '../lib/supabase';
 import { mensajeErrorBD, MENSAJE_SIN_PERMISO } from '../lib/inscripcion';
 import {
-  errorCambioOferta, errorDocenteElegido, estadoOferta, type CambiosOferta, type ContextoOferta,
+  errorCambioOferta, errorDocenteElegido, errorNuevaOferta, estadoOferta, prepararNuevaOferta,
+  type CambiosOferta, type ContextoNuevaOferta, type ContextoOferta, type NuevaOferta,
 } from '../lib/oferta';
 import { leerAnoActivo } from './anoEscolar';
 import { listaDocentesDemo } from './docentes';
@@ -38,6 +39,21 @@ export interface RepositorioOferta {
   cargar(): Promise<DatosOferta>;
   /** Cambia cupo, docente y estado. Revisa las 4 reglas antes de enviar; la base de datos decide al final. */
   actualizar(id: number, cambios: CambiosOferta): Promise<void>;
+  /** Agrega un centro al año activo (todo o nada). Devuelve el nombre con el que quedó. */
+  crear(nueva: NuevaOferta): Promise<string>;
+}
+
+/** Contexto para errorNuevaOferta a partir de lo cargado. */
+export function contextoNuevaDe(d: DatosOferta): ContextoNuevaOferta {
+  return { propuestaAprobada: d.propuestaAprobada, oferta: d.oferta, docenteDe: d.docenteDe, docentes: d.docentes };
+}
+
+/** Prepara la oferta nueva y revisa las reglas con los datos al día. Lanza el error para mostrar. */
+function revisarNueva(nueva: NuevaOferta, d: DatosOferta): NuevaOferta {
+  const lista = prepararNuevaOferta(nueva, d.oferta);
+  const error = errorNuevaOferta(lista, contextoNuevaDe(d));
+  if (error) throw new Error(error);
+  return lista;
 }
 
 /** Contexto de una oferta para errorCambioOferta. */
@@ -166,6 +182,21 @@ class OfertaSupabase implements RepositorioOferta {
     // Si RLS no lo permite, PostgREST no da error: simplemente no actualiza ninguna fila.
     if (data.length !== 1) throw new Error(MENSAJE_SIN_PERMISO);
   }
+
+  async crear(nueva: NuevaOferta): Promise<string> {
+    const n = revisarNueva(nueva, await this.cargar()); // las mismas reglas, con datos al día
+    // crear_oferta: centro (o el existente), oferta y grados en una sola transacción. La BD decide al final.
+    const { error } = await obtenerSupabase().rpc('crear_oferta', {
+      p_nombre: n.nombre, p_linea: n.lineaFormacion, p_eje: n.eje, p_grados: n.grados,
+      p_docente: n.docenteId, p_cupo: n.cupo, p_activa: n.activa,
+    });
+    if (error) {
+      if (error.code === '23505') throw new Error('Ese centro u oferta ya existe. Recarga la página e inténtalo de nuevo.');
+      if (error.code === 'PGRST202') throw new Error('La base de datos todavía no tiene la función para agregar centros (crear_oferta). Falta aplicar su migración.');
+      throw new Error(mensajeErrorBD(error));
+    }
+    return n.nombre;
+  }
 }
 
 // ── Demostración (datos simulados) ───────────────────────────────────────────
@@ -197,6 +228,17 @@ class OfertaSimulada implements RepositorioOferta {
     if (errorDocente) throw new Error(errorDocente);
     const docente = cambios.docenteId === null ? null : d.docentes.find((x) => x.id === cambios.docenteId)?.nombre ?? null;
     await repositorio.guardarOferta({ ...actual, cupo: cambios.cupo, docente, estado: estadoOferta(cambios.activa, docente !== null) });
+  }
+
+  async crear(nueva: NuevaOferta): Promise<string> {
+    const d = await this.cargar();
+    const n = revisarNueva(nueva, d);
+    const docente = n.docenteId === null ? null : d.docentes.find((x) => x.id === n.docenteId)?.nombre ?? null;
+    await repositorio.guardarOferta({
+      id: 0, nombre: n.nombre, lineaFormacion: n.lineaFormacion, eje: n.eje, grados: n.grados,
+      docente, cupo: n.cupo, estado: estadoOferta(n.activa, docente !== null),
+    });
+    return n.nombre;
   }
 }
 

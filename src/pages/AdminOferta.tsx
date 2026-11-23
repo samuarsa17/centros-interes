@@ -1,14 +1,16 @@
-// Oferta de Centros de Interés (coordinación): ver y filtrar; editar cupo, docente líder y si está activo.
-// Agregar centros nuevos o cambiar sus grados queda para después. Solo usa la capa de datos `ofertas`.
+// Oferta de Centros de Interés (coordinación): ver y filtrar; agregar centros (AgregarCentro.tsx); editar cupo,
+// docente líder y si está activo. Cambiar los grados queda para después. Solo usa la capa de datos `ofertas`.
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { contextoDe, ofertas, type DatosOferta } from '../data/oferta';
 import { PAQUETES, resumenGrados } from '../data/grados';
 import {
   MENSAJE_OFERTA_APROBADA, avisoPreferencias, errorCambioOferta, errorDocenteElegido, type CambiosOferta,
+  type NuevaOferta,
 } from '../lib/oferta';
 import type { EstadoOferta, Oferta } from '../types';
-import { IconoEditar } from './Iconos';
+import { AgregarCentro } from './AgregarCentro';
+import { IconoAgregar, IconoEditar } from './Iconos';
 
 const ESTADOS: Record<EstadoOferta, string> = { activo: 'Activo', por_definir: 'Por definir', inactivo: 'Inactivo' };
 
@@ -18,6 +20,7 @@ export function AdminOferta() {
   const [paquete, setPaquete] = useState('todos');
   const [estado, setEstado] = useState<'todos' | EstadoOferta>('todos');
   const [editando, setEditando] = useState<Oferta | null>(null);
+  const [agregando, setAgregando] = useState(false);
   const [aviso, setAviso] = useState('');
 
   const recargar = useCallback(async () => {
@@ -53,6 +56,13 @@ export function AdminOferta() {
     await recargar();
   }
 
+  async function agregar(nueva: NuevaOferta) {
+    const nombre = await ofertas.crear(nueva); // si falla, el formulario muestra el error
+    setAgregando(false);
+    setAviso(`Se agregó «${nombre}» a la oferta.`);
+    await recargar();
+  }
+
   return (
     <section className="contenido">
       <header className="cabecera">
@@ -72,6 +82,7 @@ export function AdminOferta() {
         <div className="resumen__tarjeta resumen__tarjeta--aviso"><strong>{conteo('por_definir')}</strong><span>por definir</span></div>
       </div>
 
+      <div className="barra-lista">
       <div className="filtros filtros--tarjetas">
         <label>Grados
           <select value={paquete} onChange={(e) => setPaquete(e.target.value)}>
@@ -85,6 +96,12 @@ export function AdminOferta() {
             {Object.entries(ESTADOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </label>
+      </div>
+        <button type="button" className="boton boton--primario barra-lista__agregar" disabled={!datos || datos.propuestaAprobada}
+          title={datos?.propuestaAprobada ? MENSAJE_OFERTA_APROBADA : undefined}
+          onClick={() => { setAviso(''); setAgregando(true); }}>
+          <IconoAgregar /> Agregar centro
+        </button>
       </div>
 
       <div className="tabla-envoltura tarjeta">
@@ -119,6 +136,9 @@ export function AdminOferta() {
         </table>
       </div>
 
+      {agregando && datos && (
+        <AgregarCentro datos={datos} onCancelar={() => setAgregando(false)} onGuardar={agregar} />
+      )}
       {editando && datos && (
         <FormularioOferta oferta={editando} datos={datos} onCancelar={() => setEditando(null)} onGuardar={guardar} />
       )}
