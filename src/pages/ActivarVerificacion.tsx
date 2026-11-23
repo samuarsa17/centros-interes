@@ -43,7 +43,7 @@ export function ActivarVerificacion({ correo, alActivar, alSalir }: Props) {
   return (
     <div className="acceso acceso--estrecho">
       <form className="acceso__tarjeta acceso__form" onSubmit={enviar}>
-        <div className="acceso__marca"><Logo tamano={36} /><span>Centros de Interés</span></div>
+        <div className="acceso__marca"><Logo tamano={44} /><span>Centros de Interés</span></div>
         <div>
           <p className="eyebrow">Verificación en dos pasos</p>
           <h2>Activa la verificación en dos pasos</h2>

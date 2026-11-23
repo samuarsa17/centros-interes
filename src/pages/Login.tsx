@@ -38,7 +38,7 @@ export function Login({ alEnviar, demo, aviso }: Props) {
       {/* Tarjeta dividida: panel verde con la identidad de la app y, al lado, el formulario. */}
       <div className="acceso__tarjeta acceso__tarjeta--dividida">
         <section className="acceso__panel">
-          <Logo tamano={56} claro />
+          <Logo tamano={72} medallon />
           <p className="acceso__institucion">Institución Educativa San Francisco de Asís</p>
           <h1>Centros de Interés</h1>
           <p className="acceso__lema">Inscríbete y elige, en orden, los tres centros que más te gustan.</p>
