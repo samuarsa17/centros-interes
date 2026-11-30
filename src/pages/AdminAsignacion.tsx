@@ -2,9 +2,8 @@
 // ajustes manuales con motivo → aprobar (o reabrir). Todo cambio queda en el historial.
 // Las partes de la pantalla están en ./asignacion/.
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { asignacion } from '../data/asignacion';
-import { esPreescolar } from '../data/grados';
 import { asignar } from '../lib/asignacion';
 import type { Estudiante, Salon } from '../types';
 import { etiquetaJornada, listarPendientes, prepararEntrada, type Datos } from './asignacion/comun';
@@ -25,7 +24,6 @@ export function AdminAsignacion() {
   const [generando, setGenerando] = useState(false);
   const [error, setError] = useState('');
   const [confirmarRegenerar, setConfirmarRegenerar] = useState(false);
-  const [avisoDemo, setAvisoDemo] = useState('');
   const [errorPreescolar, setErrorPreescolar] = useState('');
   const [preescolarCambiado, setPreescolarCambiado] = useState(false);
   /** Código del estudiante cuyo panel de ajuste está abierto. */
@@ -54,28 +52,6 @@ export function AdminAsignacion() {
   const puedeAjustar = propuesta !== null && !aprobada;
   const manuales = propuesta?.asignaciones.filter((a) => a.origen === 'manual').length ?? 0;
   const pendientes = datos ? listarPendientes(datos).length : 0;
-
-  const conPreferencias = useMemo(() => {
-    if (!datos) return { con: 0, total: 0 };
-    const participan = datos.estudiantes.filter((e) => !esPreescolar(e.grado));
-    return {
-      con: participan.filter((e) => (datos.preferencias[e.codigo]?.length ?? 0) > 0).length,
-      total: participan.length,
-    };
-  }, [datos]);
-
-  async function generarPreferenciasPrueba() {
-    if (!asignacion.generarPreferenciasPrueba) return;
-    try {
-      const n = await asignacion.generarPreferenciasPrueba();
-      await recargar();
-      setAvisoDemo(n === 0
-        ? 'Todos los estudiantes ya tenían preferencias; no se generó ninguna.'
-        : `Se generaron preferencias FICTICIAS para ${n} estudiantes. Genera la propuesta de nuevo para usarlas.`);
-    } catch (e) {
-      setAvisoDemo((e as Error).message);
-    }
-  }
 
   async function cambiarCentroSalon(salon: Salon, valor: string) {
     setErrorPreescolar('');
@@ -178,22 +154,6 @@ export function AdminAsignacion() {
       </header>
 
       {errorCarga && <p className="alerta alerta--error" role="alert">{errorCarga}</p>}
-
-      {asignacion.generarPreferenciasPrueba && (
-        <div className="demo">
-          <strong>Modo demostración · datos ficticios</strong>
-          <span>
-            {conPreferencias.con} de {conPreferencias.total} estudiantes (sin contar preescolar) tienen preferencias.
-            Para probar el sorteo puedes generar preferencias aleatorias de prueba para quienes no tengan.
-          </span>
-          <div>
-            <button className="boton" onClick={generarPreferenciasPrueba} disabled={aprobada}>
-              Generar preferencias de prueba
-            </button>
-          </div>
-          {avisoDemo && <span role="status">{avisoDemo}</span>}
-        </div>
-      )}
 
       <Preescolar
         datos={datos}

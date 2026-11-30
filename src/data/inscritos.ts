@@ -1,14 +1,12 @@
 // Capa de datos de "qué eligió cada estudiante" (pantalla Estudiantes, solo coordinación). SOLO LECTURA.
 // - Modo real: student_preferences y la propuesta más reciente del año activo (RLS exige coordinación con aal2).
-// - Modo demostración: RepositorioSimulado.
 // No usa asignacion.cargar() porque esa llamada guarda estado para la pantalla Asignación y trae los historiales.
 
-import { MODO_DEMO, obtenerSupabase } from '../lib/supabase';
+import { obtenerSupabase } from '../lib/supabase';
 import { armarInscritos, type Inscrito, type PropuestaResumida } from '../lib/inscritos';
 import { leerAnoActivo } from './anoEscolar';
 import { leerOfertaSupabase } from './oferta';
 import { leerTodo } from './paginas';
-import { repositorio } from './repositorio';
 import type { Preferencias } from '../types';
 
 export type { Inscrito };
@@ -51,11 +49,4 @@ async function listarSupabase(): Promise<Map<string, Inscrito>> {
   return armarInscritos(preferencias, oferta, propuesta);
 }
 
-async function listarDemo(): Promise<Map<string, Inscrito>> {
-  const [preferencias, oferta, propuesta] = await Promise.all([
-    repositorio.listarPreferencias(), repositorio.listarOferta(), repositorio.obtenerPropuesta(),
-  ]);
-  return armarInscritos(preferencias, oferta, propuesta);
-}
-
-export const inscritos = { listar: MODO_DEMO ? listarDemo : listarSupabase };
+export const inscritos = { listar: listarSupabase };

@@ -1,14 +1,11 @@
 // Capa de datos de ESTUDIANTES y sus CUENTAS. La pantalla "Estudiantes" solo usa `estudiantes`.
 // - Modo real: tabla students del año escolar activo + Edge Functions crear-cuentas / restablecer-contrasena.
-// - Modo demostración (VITE_MODO_DEMO=1): datos simulados en memoria; las cuentas también se simulan.
 // Las contraseñas nunca se guardan: solo se devuelven a la pantalla.
 
 import { FunctionsHttpError } from '@supabase/supabase-js';
-import { MODO_DEMO, obtenerSupabase } from '../lib/supabase';
+import { obtenerSupabase } from '../lib/supabase';
 import { leerAnoActivo } from './anoEscolar';
-import { esPreescolar, normalizarGrado, normalizarJornada } from './grados';
-import { repositorio } from './repositorio';
-import { generarContrasena, motivoCodigoInvalido } from '../../supabase/functions/_shared/cuentas.ts';
+import { normalizarGrado, normalizarJornada } from './grados';
 import type { CodigoGrado, Estudiante, EstudianteRegistrado, Jornada, ResultadoCuenta } from '../types';
 
 /** Mismo texto que usa la revisión del Excel (src/lib/excel.ts) para un código ya cargado. */
@@ -139,54 +136,4 @@ class EstudiantesSupabase implements RepositorioEstudiantes {
   }
 }
 
-// ── Demostración (datos simulados) ───────────────────────────────────────────
-
-class EstudiantesSimulados implements RepositorioEstudiantes {
-  private ids = new Map<string, number>();
-  private conCuenta = new Set<number>();
-  private siguienteId = 1;
-
-  private idDe(codigo: string): number {
-    let id = this.ids.get(codigo);
-    if (id === undefined) { id = this.siguienteId++; this.ids.set(codigo, id); }
-    return id;
-  }
-
-  async listar(): Promise<EstudianteRegistrado[]> {
-    const lista = await repositorio.listarEstudiantes();
-    return lista.map((e) => {
-      const id = this.idDe(e.codigo);
-      return { ...e, id, activo: true, conCuenta: this.conCuenta.has(id) };
-    });
-  }
-
-  async importar(validos: Estudiante[]): Promise<ResultadoGuardado> {
-    const insertados = await repositorio.importarEstudiantes(validos);
-    return { insertados, repetidos: [] };
-  }
-
-  async crearCuentas(ids: number[]): Promise<ResultadoCuenta[]> {
-    if (ids.length > 200) throw new Error('Máximo 200 estudiantes por llamada.');
-    const porId = new Map((await this.listar()).map((e) => [e.id, e]));
-    return ids.map((id): ResultadoCuenta => {
-      const e = porId.get(id);
-      if (!e) return { id, codigo: null, apellidos: null, nombres: null, grupo: null, resultado: 'omitida', error: 'El estudiante no existe.' };
-      const base = { id, codigo: e.codigo, apellidos: e.apellidos, nombres: e.nombres, grupo: e.grupo };
-      if (e.conCuenta) return { ...base, resultado: 'omitida', error: 'El estudiante ya tiene cuenta.' };
-      if (esPreescolar(e.grado)) return { ...base, resultado: 'omitida', error: 'Preescolar no necesita cuenta: su docente asigna el centro.' };
-      const motivo = motivoCodigoInvalido(e.codigo);
-      if (motivo) return { ...base, resultado: 'error', error: motivo };
-      this.conCuenta.add(id);
-      return { ...base, resultado: 'creada', contrasena: generarContrasena() };
-    });
-  }
-
-  async restablecerContrasena(id: number): Promise<ResultadoCuenta> {
-    const e = (await this.listar()).find((x) => x.id === id);
-    if (!e) throw new Error('El estudiante no existe.');
-    if (!e.conCuenta) throw new Error('El estudiante no tiene cuenta.');
-    return { id, codigo: e.codigo, apellidos: e.apellidos, nombres: e.nombres, grupo: e.grupo, resultado: 'creada', contrasena: generarContrasena() };
-  }
-}
-
-export const estudiantes: RepositorioEstudiantes = MODO_DEMO ? new EstudiantesSimulados() : new EstudiantesSupabase();
+export const estudiantes: RepositorioEstudiantes = new EstudiantesSupabase();

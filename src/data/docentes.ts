@@ -1,16 +1,14 @@
 // Capa de datos de los DOCENTES líderes (tabla teachers). Solo coordinación.
 // - Modo real: Supabase (RLS "Solo coordinación" con aal2). Solo se elimina a un docente INACTIVO que no esté
 //   registrado en ningún centro (la base de datos tampoco lo permite: center_offerings apunta a teachers).
-// - Modo demostración: lista en memoria que empieza con los docentes de la oferta ficticia.
 // Antes de enviar se repiten las reglas de src/lib/docentes.ts; la base de datos decide al final.
 // Las pantallas nunca importan Supabase: usan `docentes`.
 
-import { MODO_DEMO, obtenerSupabase } from '../lib/supabase';
+import { obtenerSupabase } from '../lib/supabase';
 import { MENSAJE_SIN_PERMISO, mensajeErrorBD } from '../lib/inscripcion';
 import { errorDesactivar, errorEliminar, errorNombreDocente, limpiarNombre, type Docente } from '../lib/docentes';
 import { leerAnoActivo } from './anoEscolar';
 import { leerTodo } from './paginas';
-import { repositorio } from './repositorio';
 
 export type { Docente };
 
@@ -116,74 +114,4 @@ class DocentesSupabase implements RepositorioDocentes {
   }
 }
 
-// ── Demostración (datos simulados) ───────────────────────────────────────────
-
-interface DocenteDemo { id: number; nombre: string; activo: boolean }
-let docentesDemo: DocenteDemo[] | null = null;
-
-/** Docentes de la demo (la primera vez, los de la oferta ficticia). También los usa la Oferta de la demo. */
-export async function listaDocentesDemo(): Promise<DocenteDemo[]> {
-  if (!docentesDemo) {
-    const oferta = await repositorio.listarOferta();
-    const nombres = [...new Set(oferta.map((o) => o.docente).filter((d): d is string => d !== null))]
-      .sort((a, b) => a.localeCompare(b, 'es'));
-    docentesDemo = nombres.map((nombre, i) => ({ id: i + 1, nombre, activo: true }));
-  }
-  return docentesDemo;
-}
-
-class DocentesSimulados implements RepositorioDocentes {
-  async listar(): Promise<Docente[]> {
-    const [lista, oferta] = await Promise.all([listaDocentesDemo(), repositorio.listarOferta()]);
-    return lista.map((d) => ({
-      ...d,
-      centros: oferta.filter((o) => o.docente === d.nombre).map((o) => ({ id: o.id, nombre: o.nombre, activo: o.estado === 'activo' })),
-    }));
-  }
-
-  async crear(nombre: string): Promise<string> {
-    const lista = await listaDocentesDemo();
-    const error = errorNombreDocente(nombre, lista);
-    if (error) throw new Error(error);
-    const nuevo = { id: Math.max(0, ...lista.map((d) => d.id)) + 1, nombre: limpiarNombre(nombre), activo: true };
-    lista.push(nuevo);
-    return nuevo.nombre;
-  }
-
-  async editar(id: number, nombre: string): Promise<string> {
-    const lista = await listaDocentesDemo();
-    const d = lista.find((x) => x.id === id);
-    if (!d) throw new Error('Ese docente no existe. Recarga la página.');
-    const error = errorNombreDocente(nombre, lista, id);
-    if (error) throw new Error(error);
-    const anterior = d.nombre;
-    d.nombre = limpiarNombre(nombre);
-    // En la demo, la oferta guarda el nombre del docente: se actualiza en sus centros.
-    for (const o of await repositorio.listarOferta()) {
-      if (o.docente === anterior) await repositorio.guardarOferta({ ...o, docente: d.nombre });
-    }
-    return d.nombre;
-  }
-
-  async cambiarEstado(id: number, activo: boolean): Promise<void> {
-    const docente = (await this.listar()).find((d) => d.id === id);
-    if (!docente) throw new Error('Ese docente no existe. Recarga la página.');
-    if (!activo) {
-      const error = errorDesactivar(docente);
-      if (error) throw new Error(error);
-    }
-    const d = (await listaDocentesDemo()).find((x) => x.id === id)!;
-    d.activo = activo;
-  }
-
-  async eliminar(id: number): Promise<void> {
-    const docente = (await this.listar()).find((d) => d.id === id);
-    if (!docente) throw new Error('Ese docente no existe. Recarga la página.');
-    const error = errorEliminar(docente);
-    if (error) throw new Error(error);
-    const lista = await listaDocentesDemo();
-    lista.splice(lista.findIndex((x) => x.id === id), 1);
-  }
-}
-
-export const docentes: RepositorioDocentes = MODO_DEMO ? new DocentesSimulados() : new DocentesSupabase();
+export const docentes: RepositorioDocentes = new DocentesSupabase();

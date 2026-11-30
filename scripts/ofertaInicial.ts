@@ -1,7 +1,7 @@
 // Oferta de Centros de Interés entregada por el colegio (tabla de la coordinación).
 // Los centros "Opción por definir" quedan con estado 'por_definir' y sin docente.
 
-import type { CodigoGrado, Oferta } from '../types';
+import type { CodigoGrado, Oferta } from '../src/types';
 
 const CIENTIFICOS = 'Científicos en Acción';
 const EXPRESION = 'Expresión Franciscana';

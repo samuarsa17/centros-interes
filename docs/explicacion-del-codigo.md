@@ -11,7 +11,7 @@ reportes en Excel.
   [glosario](#10-glosario).
 - Los enlaces llevan al archivo y a la **línea exacta**, por ejemplo
   [`asignar`](../src/lib/asignacion.ts#L226). Funcionan en GitHub y en VS Code.
-- Los números de línea se verificaron el **27 de noviembre de 2026** contra el commit `1b48fa8` (rama `main`). Si el
+- Los números de línea se verificaron el **27 de noviembre de 2026** en la rama `Develop`, después de quitar el modo demostración. Si el
   código cambia después, algunos números pueden moverse unas líneas: el nombre de la función sigue siendo la referencia.
 - Todos los ejemplos usan datos **ficticios**. El documento no contiene claves, contraseñas ni datos de estudiantes.
 
@@ -69,25 +69,23 @@ Puntos clave:
 El código del navegador está ordenado en tres capas, y cada una solo llama a la de abajo:
 
 ```
-src/pages  (pantallas)  →  src/data  (conexión con Supabase o con la demo)  →  src/lib  (reglas puras)
+src/pages  (pantallas)  →  src/data  (conexión con Supabase)  →  src/lib  (reglas puras)
 ```
 
 - **`src/pages`**: lo que se ve. No consultan la base directamente.
 - **`src/data`**: el único lugar que habla con Supabase. El cliente se crea en un solo sitio,
-  [`obtenerSupabase`](../src/lib/supabase.ts#L16).
+  [`obtenerSupabase`](../src/lib/supabase.ts#L13).
 - **`src/lib`**: reglas puras (sin internet ni pantalla): el algoritmo, las validaciones, los reportes. Por eso se
   pueden probar con pruebas automáticas.
 
 Muchas reglas existen **dos veces a propósito**: en `src/lib` (para avisar al usuario antes de enviar) y en la base de
 datos (para que nadie pueda saltárselas). La base de datos siempre tiene la última palabra.
 
-### 1.4 Modo real y modo demostración
+### 1.4 Una sola versión: la real
 
-- **Modo real** (el publicado): usa Supabase.
-- **Modo demostración** (`VITE_MODO_DEMO=1`): usa datos ficticios en memoria, sin Supabase, para mostrar la app sin
-  riesgo. La decisión se toma en [`MODO_DEMO`](../src/lib/supabase.ts#L8) y en
-  [`App`](../src/App.tsx#L31). Los datos simulados están en
-  [`RepositorioSimulado`](../src/data/repositorio.ts#L76).
+La app usa siempre Supabase; no tiene datos simulados. (Durante el desarrollo existió un "modo demostración" con
+datos en memoria; se quitó cuando todas las pantallas quedaron conectadas, para no mantener dos versiones de cada
+función.) Para practicar sin datos reales se importa el Excel ficticio `ejemplos/estudiantes_prueba.xlsx`.
 
 ---
 
@@ -97,8 +95,8 @@ datos (para que nadie pueda saltárselas). La base de datos siempre tiene la úl
 
 | Archivo | Qué es |
 |---|---|
-| [`App.tsx`](../src/App.tsx#L31) | Punto de entrada: decide qué pantalla mostrar según la sesión (no hay enrutador). |
-| [`Login.tsx`](../src/pages/Login.tsx#L14) | Inicio de sesión (estudiantes con código, coordinación con correo). |
+| [`App.tsx`](../src/App.tsx#L30) | Punto de entrada: decide qué pantalla mostrar según la sesión (no hay enrutador). |
+| [`Login.tsx`](../src/pages/Login.tsx#L11) | Inicio de sesión (estudiantes con código, coordinación con correo). |
 | [`VerificarCodigo.tsx`](../src/pages/VerificarCodigo.tsx#L13) | Coordinación escribe el código de 6 dígitos de su app autenticadora. |
 | [`ActivarVerificacion.tsx`](../src/pages/ActivarVerificacion.tsx#L14) | Coordinación activa la verificación en dos pasos (código QR). |
 | [`SeleccionPreferencias.tsx`](../src/pages/SeleccionPreferencias.tsx#L22) | El estudiante elige sus 3 centros en orden. |
@@ -108,7 +106,7 @@ datos (para que nadie pueda saltárselas). La base de datos siempre tiene la úl
 | [`SeccionInscripcion.tsx`](../src/pages/SeccionInscripcion.tsx#L15) | Fechas de apertura y cierre de la inscripción. |
 | [`TarjetasCuentas.tsx`](../src/pages/TarjetasCuentas.tsx#L21) | Tarjetas imprimibles con código y contraseña. |
 | [`AdminDocentes.tsx`](../src/pages/AdminDocentes.tsx#L25) | Coordinación: docentes líderes. |
-| [`AdminAsignacion.tsx`](../src/pages/AdminAsignacion.tsx#L21) | Coordinación: generar, ajustar, aprobar y reportar la asignación. |
+| [`AdminAsignacion.tsx`](../src/pages/AdminAsignacion.tsx#L20) | Coordinación: generar, ajustar, aprobar y reportar la asignación. |
 | [`Iconos.tsx`](../src/pages/Iconos.tsx#L6), [`Logo.tsx`](../src/pages/Logo.tsx#L8), [`Paginacion.tsx`](../src/pages/Paginacion.tsx#L6) | Piezas visuales reutilizables (iconos, escudo, paginación). |
 
 **`src/pages/asignacion`** (partes de la pantalla Asignación):
@@ -128,20 +126,19 @@ datos (para que nadie pueda saltárselas). La base de datos siempre tiene la úl
 
 ### 2.2 `src/data`: la conexión con los datos
 
-Cada archivo tiene una versión para Supabase y otra para la demo, y exporta una sola variable que elige entre ellas.
+Cada archivo exporta una sola variable (por ejemplo `ofertas` o `asignacion`) con las operaciones que usan las pantallas.
 
 | Archivo | Qué hace |
 |---|---|
 | [`autenticacion.ts`](../src/data/autenticacion.ts#L53) | Iniciar sesión, verificación en dos pasos, cerrar sesión. |
-| [`estudiantes.ts`](../src/data/estudiantes.ts#L78) | Listar e importar estudiantes; llamar a las Edge Functions de cuentas. |
-| [`inscripcion.ts`](../src/data/inscripcion.ts#L46) | Lo del estudiante (su oferta, sus preferencias, guardar) y las fechas de inscripción. |
-| [`inscritos.ts`](../src/data/inscritos.ts#L21) | Qué eligió cada estudiante y qué centro tiene (pantalla Estudiantes). |
-| [`oferta.ts`](../src/data/oferta.ts#L125) | Leer, editar y agregar centros. |
-| [`docentes.ts`](../src/data/docentes.ts#L41) | Docentes líderes. |
-| [`asignacion.ts`](../src/data/asignacion.ts#L71) | Cargar la propuesta y llamar a las funciones que la guardan, ajustan, aprueban y reabren. |
+| [`estudiantes.ts`](../src/data/estudiantes.ts#L75) | Listar e importar estudiantes; llamar a las Edge Functions de cuentas. |
+| [`inscripcion.ts`](../src/data/inscripcion.ts#L44) | Lo del estudiante (su oferta, sus preferencias, guardar) y las fechas de inscripción. |
+| [`inscritos.ts`](../src/data/inscritos.ts#L19) | Qué eligió cada estudiante y qué centro tiene (pantalla Estudiantes). |
+| [`oferta.ts`](../src/data/oferta.ts#L122) | Leer, editar y agregar centros. |
+| [`docentes.ts`](../src/data/docentes.ts#L39) | Docentes líderes. |
+| [`asignacion.ts`](../src/data/asignacion.ts#L67) | Cargar la propuesta y llamar a las funciones que la guardan, ajustan, aprueban y reabren. |
 | [`anoEscolar.ts`](../src/data/anoEscolar.ts#L12), [`paginas.ts`](../src/data/paginas.ts#L6) | Año escolar activo; lectura por páginas de 1000 filas. |
 | [`grados.ts`](../src/data/grados.ts#L95) | Catálogo cerrado de grados y su normalización ("4°", "Cuarto" → `4`). |
-| [`repositorio.ts`](../src/data/repositorio.ts#L76), [`ofertaInicial.ts`](../src/data/ofertaInicial.ts#L57) | Datos de la demo y oferta inicial 2027. |
 
 ### 2.3 `src/lib`: las reglas (se pueden probar sin internet)
 
@@ -159,7 +156,7 @@ Cada archivo tiene una versión para Supabase y otra para la demo, y exporta una
 | [`reportes.ts`](../src/lib/reportes.ts#L130), [`excelReportes.ts`](../src/lib/excelReportes.ts#L42) | Contenido de los 4 reportes y su conversión a archivo Excel. |
 | [`creacionCuentas.ts`](../src/lib/creacionCuentas.ts#L33) | Crear cuentas por lotes y armar las tarjetas. |
 | [`inscritos.ts`](../src/lib/inscritos.ts#L19), [`paginacion.ts`](../src/lib/paginacion.ts#L19), [`textos.ts`](../src/lib/textos.ts#L7), [`descarga.ts`](../src/lib/descarga.ts#L5) | Ayudas: centros por estudiante, paginación, textos comunes, descarga de archivos. |
-| [`supabase.ts`](../src/lib/supabase.ts#L16) | Crea el único cliente de Supabase. |
+| [`supabase.ts`](../src/lib/supabase.ts#L13) | Crea el único cliente de Supabase. |
 
 ### 2.4 Otros archivos de `src` y de la raíz
 
@@ -205,7 +202,7 @@ crearon en Supabase antes de usar migraciones, por eso no están aquí (ver [6.6
 
 | Archivo | Qué es |
 |---|---|
-| [`scripts/simulacion_2027.ts`](../scripts/simulacion_2027.ts#L267) | Simula la asignación 2027 con estudiantes ficticios (`npm run simulacion`). |
+| [`scripts/simulacion_2027.ts`](../scripts/simulacion_2027.ts#L281) | Simula la asignación 2027 con estudiantes ficticios (`npm run simulacion`). |
 | [`scripts/prueba-login.mjs`](../scripts/prueba-login.mjs), [`scripts/prueba-funciones.mjs`](../scripts/prueba-funciones.mjs) | Pruebas manuales contra Supabase (la contraseña se pasa por variable, nunca en un archivo). |
 | `ejemplos/estudiantes_prueba.xlsx` | Excel de prueba con estudiantes ficticios (56 filas válidas y 3 con errores). |
 | [`docs/simulacion_2027.md`](simulacion_2027.md) | Resultado de la simulación: cupos que faltan por grado. |
@@ -224,18 +221,18 @@ la base de datos aplica aunque alguien intentara saltarse la app.
 
 | # | Requisito | Dónde se cumple en la app | Respaldo en la base |
 |---|---|---|---|
-| 1 | **Importar estudiantes desde Excel** (apellidos, nombres, código, grado, grupo, jornada) | [`leerExcelEstudiantes`](../src/lib/excel.ts#L53) revisa cada fila: [`columnasFaltantes`](../src/lib/excel.ts#L77), [`Falta`](../src/lib/excel.ts#L96) de cada campo, [`normalizarGrado`](../src/lib/excel.ts#L98), [`motivoCodigoInvalido`](../src/lib/excel.ts#L106), [`Código repetido`](../src/lib/excel.ts#L108) y [`ya está cargado`](../src/lib/excel.ts#L110). Se guarda con [`importar`](../src/data/estudiantes.ts#L97). Pantalla: [`confirmar`](../src/pages/AdminImportar.tsx#L117). | Código único por año (`UNIQUE (school_year_id, institutional_code)`, error [`23505`](../src/data/estudiantes.ts#L114)); grado del catálogo cerrado ([`students_grade_valido`](../supabase/migrations/20261103193756_cargar_oferta_2027.sql#L13)). |
-| 2 | **Administrar la oferta**: línea, eje, nombre, docente líder, grados, "por definir" | Pantalla [`AdminOferta`](../src/pages/AdminOferta.tsx#L17); reglas [`errorCambioOferta`](../src/lib/oferta.ts#L43) y [`estadoOferta`](../src/lib/oferta.ts#L31) (activo / por definir / inactivo); agregar centros con [`errorNuevaOferta`](../src/lib/oferta.ts#L142) y [`crear`](../src/data/oferta.ts#L186); docentes en [`AdminDocentes`](../src/pages/AdminDocentes.tsx#L25). | Trigger [`validate_offering_update`](../supabase/migrations/20261120181445_validaciones_oferta_y_centro_activo.sql#L23) (cupo no menor que asignados, activo exige docente); función [`crear_oferta`](../supabase/migrations/20261123150156_crear_oferta.sql#L11). |
-| 3 | **El estudiante no ve al docente líder** (ni el cupo) | El estudiante solo recibe [`OfertaPublica`](../src/types.ts#L34) (id, línea, eje, nombre), leída con [`miOferta`](../src/data/inscripcion.ts#L64). | La función [`mi_oferta`](../supabase/migrations/20261110160552_politicas_rls.sql#L42) solo devuelve esas columnas; la tabla de la oferta es [`Solo coordinación`](../supabase/migrations/20261110160552_politicas_rls.sql#L73). |
+| 1 | **Importar estudiantes desde Excel** (apellidos, nombres, código, grado, grupo, jornada) | [`leerExcelEstudiantes`](../src/lib/excel.ts#L53) revisa cada fila: [`columnasFaltantes`](../src/lib/excel.ts#L77), [`Falta`](../src/lib/excel.ts#L96) de cada campo, [`normalizarGrado`](../src/lib/excel.ts#L98), [`motivoCodigoInvalido`](../src/lib/excel.ts#L106), [`Código repetido`](../src/lib/excel.ts#L108) y [`ya está cargado`](../src/lib/excel.ts#L110). Se guarda con [`importar`](../src/data/estudiantes.ts#L94). Pantalla: [`confirmar`](../src/pages/AdminImportar.tsx#L117). | Código único por año (`UNIQUE (school_year_id, institutional_code)`, error [`23505`](../src/data/estudiantes.ts#L111)); grado del catálogo cerrado ([`students_grade_valido`](../supabase/migrations/20261103193756_cargar_oferta_2027.sql#L13)). |
+| 2 | **Administrar la oferta**: línea, eje, nombre, docente líder, grados, "por definir" | Pantalla [`AdminOferta`](../src/pages/AdminOferta.tsx#L17); reglas [`errorCambioOferta`](../src/lib/oferta.ts#L43) y [`estadoOferta`](../src/lib/oferta.ts#L31) (activo / por definir / inactivo); agregar centros con [`errorNuevaOferta`](../src/lib/oferta.ts#L142) y [`crear`](../src/data/oferta.ts#L183); docentes en [`AdminDocentes`](../src/pages/AdminDocentes.tsx#L25). | Trigger [`validate_offering_update`](../supabase/migrations/20261120181445_validaciones_oferta_y_centro_activo.sql#L23) (cupo no menor que asignados, activo exige docente); función [`crear_oferta`](../supabase/migrations/20261123150156_crear_oferta.sql#L11). |
+| 3 | **El estudiante no ve al docente líder** (ni el cupo) | El estudiante solo recibe [`OfertaPublica`](../src/types.ts#L34) (id, línea, eje, nombre), leída con [`miOferta`](../src/data/inscripcion.ts#L62). | La función [`mi_oferta`](../supabase/migrations/20261110160552_politicas_rls.sql#L42) solo devuelve esas columnas; la tabla de la oferta es [`Solo coordinación`](../supabase/migrations/20261110160552_politicas_rls.sql#L73). |
 | 4 | **Elegir 3 centros en orden** | [`alternar`](../src/pages/SeleccionPreferencias.tsx#L106) (máximo 3, en el orden en que se tocan), [`mover`](../src/pages/SeleccionPreferencias.tsx#L110) (reordenar) y [`guardar`](../src/pages/SeleccionPreferencias.tsx#L119). | [`guardar_mis_preferencias`](../supabase/migrations/20261120150047_guardar_mis_preferencias.sql#L4): exactamente 3 (o menos si no hay), sin repetir, solo con la inscripción abierta, todo o nada. |
 | 5 | **Solo centros autorizados para su grado** | [`mi_oferta`](../supabase/migrations/20261110160552_politicas_rls.sql#L42) ya filtra por grado y centros activos. | Trigger [`validate_student_preference`](../supabase/migrations/20261103173548_validate_student_preferences.sql#L3): rechaza un centro inactivo, de otro año o no autorizado. |
 | 6 | **Preescolar sin selección; el centro lo definen sus docentes por salón** | El estudiante de preescolar ve un aviso ([`esPreescolar`](../src/pages/SeleccionPreferencias.tsx#L85)); coordinación elige por salón en [`Preescolar`](../src/pages/asignacion/Preescolar.tsx#L7) con [`errorCentroSalon`](../src/lib/preescolar.ts#L33); entran al algoritmo como [`fijadas`](../src/pages/asignacion/comun.ts#L22). | [`puedo_inscribirme`](../supabase/migrations/20261110160552_politicas_rls.sql#L23) excluye preescolar; `crear-cuentas` no les crea cuenta ([`PREESCOLAR`](../supabase/functions/crear-cuentas/index.ts#L100)). |
 | 7 | **Asignación por rondas** (1.ª, 2.ª y 3.ª opción) | [`asignar`](../src/lib/asignacion.ts#L226), bucle de rondas en [`for (const ronda of RONDAS)`](../src/lib/asignacion.ts#L306). | — (el cálculo se hace en la app; la base valida el resultado, ver fila 9). |
 | 8 | **Sorteo aleatorio distribuido entre grupos** | Sorteo con [`barajar`](../src/lib/asignacion.ts#L143) y semilla con [`crearGenerador`](../src/lib/asignacion.ts#L126); reparto proporcional por salón con [`repartirMayorResiduo`](../src/lib/asignacion.ts#L160). El salón incluye la jornada: [`grupo`](../src/pages/asignacion/comun.ts#L19). | La semilla y el reparto quedan guardados en `assignment_runs` ([`guardar_propuesta`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L11)). |
-| 9 | **Cupo inicial de 35 por centro** | Oferta inicial con [`cupo: 35`](../src/data/ofertaInicial.ts#L64); "Agregar centro" propone [`35`](../src/pages/AgregarCentro.tsx#L45); el algoritmo nunca supera los [`libres`](../src/lib/asignacion.ts#L243). | Valor por defecto 35 y `CHECK (capacity > 0)` en `center_offerings`; trigger `validate_assignment_capacity` rechaza asignar a un centro lleno. |
+| 9 | **Cupo inicial de 35 por centro** | Oferta inicial con [`cupo: 35`](../scripts/ofertaInicial.ts#L64); "Agregar centro" propone [`35`](../src/pages/AgregarCentro.tsx#L45); el algoritmo nunca supera los [`libres`](../src/lib/asignacion.ts#L243). | Valor por defecto 35 y `CHECK (capacity > 0)` en `center_offerings`; trigger `validate_assignment_capacity` rechaza asignar a un centro lleno. |
 | 10 | **Sin cupo → "pendiente"** | El algoritmo deja pendientes con motivo: [`sin_preferencias`](../src/lib/asignacion.ts#L286), [`sin_opciones_validas`](../src/lib/asignacion.ts#L299), [`sin_cupo`](../src/lib/asignacion.ts#L370) y [`preescolar_sin_asignar`](../src/lib/asignacion.ts#L281); textos en [`MOTIVOS`](../src/lib/textos.ts#L7); lista en [`Pendientes`](../src/pages/asignacion/Pendientes.tsx#L9). | `assignments.status = 'pending'` con `offering_id` vacío (restricción CHECK de la tabla). |
 | 11 | **Ajustes de coordinación que no exceden cupos y quedan registrados** | [`validarAjuste`](../src/lib/ajustes.ts#L72) (el cupo se revisa en [`ocupados >= oferta.cupo`](../src/lib/ajustes.ts#L89) y el motivo en [`errorMotivo`](../src/lib/ajustes.ts#L22)); panel [`PanelAjuste`](../src/pages/asignacion/PanelAjuste.tsx#L8); historial en [`Historial`](../src/pages/asignacion/Historial.tsx#L14). | [`ajustar_asignacion`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L56) (solo en borrador, motivo de 5+ caracteres) + `validate_assignment_capacity` + trigger [`log_assignment_change`](../supabase/migrations/20261110144533_complementos_auth_y_corridas.sql#L48), que guarda quién, cuándo, de dónde a dónde y el motivo. |
-| 12 | **Coordinación revisa y aprueba** (y puede reabrir) | [`BarraEstado`](../src/pages/asignacion/BarraEstado.tsx#L9); [`aprobar`](../src/data/asignacion.ts#L201) y [`reabrir`](../src/data/asignacion.ts#L207); historial en [`HistorialPropuesta`](../src/pages/asignacion/HistorialPropuesta.tsx#L13). | [`aprobar_propuesta`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L94), [`reabrir_propuesta`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L111), una sola aprobada por año ([`assignment_runs_una_aprobada`](../supabase/migrations/20261110144533_complementos_auth_y_corridas.sql#L29)) y el "libro de actas" [`log_assignment_run_event`](../supabase/migrations/20261120221545_historial_eventos_propuesta.sql#L31). |
+| 12 | **Coordinación revisa y aprueba** (y puede reabrir) | [`BarraEstado`](../src/pages/asignacion/BarraEstado.tsx#L9); [`aprobar`](../src/data/asignacion.ts#L197) y [`reabrir`](../src/data/asignacion.ts#L203); historial en [`HistorialPropuesta`](../src/pages/asignacion/HistorialPropuesta.tsx#L13). | [`aprobar_propuesta`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L94), [`reabrir_propuesta`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L111), una sola aprobada por año ([`assignment_runs_una_aprobada`](../supabase/migrations/20261110144533_complementos_auth_y_corridas.sql#L29)) y el "libro de actas" [`log_assignment_run_event`](../supabase/migrations/20261120221545_historial_eventos_propuesta.sql#L31). |
 | 13 | **Los 4 reportes en Excel**: por grupo con preferencias y asignación; por centro; por centro con 2.ª y 3.ª opción; pendientes | [`reportePorGrupo`](../src/lib/reportes.ts#L130), [`reportePorCentro`](../src/lib/reportes.ts#L211), [`reporteCentrosConOpciones`](../src/lib/reportes.ts#L212) y [`reportePendientes`](../src/lib/reportes.ts#L216); el archivo se arma en [`crearArchivoExcel`](../src/lib/excelReportes.ts#L42); botones en [`REPORTES`](../src/pages/asignacion/Reportes.tsx#L11). | Solo coordinación puede leer las asignaciones (RLS). |
 
 ---
@@ -246,14 +243,14 @@ la base de datos aplica aunque alguien intentara saltarse la app.
 
 | Paso | Qué pasa | Archivo y línea |
 |---|---|---|
-| 1 | Escribe su código y la contraseña de su tarjeta y pulsa **Ingresar**. | [`enviar`](../src/pages/Login.tsx#L20) → [`entrar`](../src/App.tsx#L106) |
+| 1 | Escribe su código y la contraseña de su tarjeta y pulsa **Ingresar**. | [`enviar`](../src/pages/Login.tsx#L17) → [`entrar`](../src/App.tsx#L70) |
 | 2 | El código se convierte en un identificador interno, por ejemplo `2027a015@estudiantes.invalid`. Si el código no es válido, ni siquiera se consulta a Supabase. | [`usuarioAIdentificador`](../src/lib/acceso.ts#L29) → [`codigoAIdentificador`](../supabase/functions/_shared/cuentas.ts#L49) |
 | 3 | Supabase Auth comprueba la contraseña. Si falla, el mensaje es siempre "Usuario o contraseña incorrectos." (no revela si el código existe). | [`signInWithPassword`](../src/data/autenticacion.ts#L56), [`MENSAJE_CREDENCIALES`](../src/lib/acceso.ts#L17) |
 | 4 | Se lee el rol **desde el servidor** (no del navegador) y se decide la pantalla. | [`getUser`](../src/data/autenticacion.ts#L36) → [`decidirPantalla`](../src/lib/acceso.ts#L41) |
-| 5 | La pantalla carga en paralelo su ficha, su oferta (solo su grado, sin docente ni cupo), sus preferencias y las fechas. | [`Promise.all`](../src/pages/SeleccionPreferencias.tsx#L36), [`miOferta`](../src/data/inscripcion.ts#L64) → [`mi_oferta`](../supabase/migrations/20261110160552_politicas_rls.sql#L42) |
+| 5 | La pantalla carga en paralelo su ficha, su oferta (solo su grado, sin docente ni cupo), sus preferencias y las fechas. | [`Promise.all`](../src/pages/SeleccionPreferencias.tsx#L36), [`miOferta`](../src/data/inscripcion.ts#L62) → [`mi_oferta`](../supabase/migrations/20261110160552_politicas_rls.sql#L42) |
 | 6 | Si es de preescolar, ve un aviso y no elige. | [`esPreescolar`](../src/pages/SeleccionPreferencias.tsx#L85) |
 | 7 | Toca los centros en orden y puede reordenarlos o quitarlos. | [`alternar`](../src/pages/SeleccionPreferencias.tsx#L106), [`mover`](../src/pages/SeleccionPreferencias.tsx#L110) |
-| 8 | Pulsa **Guardar mis preferencias**. | [`guardar`](../src/pages/SeleccionPreferencias.tsx#L119) → [`guardarMisPreferencias`](../src/data/inscripcion.ts#L94) |
+| 8 | Pulsa **Guardar mis preferencias**. | [`guardar`](../src/pages/SeleccionPreferencias.tsx#L119) → [`guardarMisPreferencias`](../src/data/inscripcion.ts#L92) |
 | 9 | La base revisa todo en una transacción: que la inscripción esté abierta, que sean 3 y sin repetir; borra las anteriores e inserta las nuevas. El trigger valida cada una. Si algo falla, no se guarda nada. | [`guardar_mis_preferencias`](../supabase/migrations/20261120150047_guardar_mis_preferencias.sql#L4), [`puedo_inscribirme`](../supabase/migrations/20261120150047_guardar_mis_preferencias.sql#L14), [`validate_student_preference`](../supabase/migrations/20261103173548_validate_student_preferences.sql#L3) |
 | 10 | Si la base rechaza algo, su mensaje se muestra tal cual en español. | [`mensajeErrorBD`](../src/lib/inscripcion.ts#L134) |
 | 11 | Cada 30 segundos la pantalla vuelve a leer las fechas: si la inscripción se cierra, pasa a solo lectura. | [`setInterval`](../src/pages/SeleccionPreferencias.tsx#L52), [`estadoInscripcion`](../src/lib/inscripcion.ts#L36) |
@@ -264,7 +261,7 @@ la base de datos aplica aunque alguien intentara saltarse la app.
 |---|---|---|
 | 1 | En Estudiantes → Salones y cuentas, pulsa **Crear cuentas** de un salón (o a todos los que no tienen). | [`crearCuentas`](../src/pages/AdminImportar.tsx#L136) |
 | 2 | Los estudiantes se envían en lotes de 200, uno tras otro. Si un lote falla, se conservan las tarjetas ya creadas. | [`crearEnLotes`](../src/lib/creacionCuentas.ts#L33), [`TAMANO_LOTE`](../src/lib/creacionCuentas.ts#L11) |
-| 3 | El navegador llama a la Edge Function con la sesión de coordinación (nunca con la clave secreta). | [`functions.invoke`](../src/data/estudiantes.ts#L129) |
+| 3 | El navegador llama a la Edge Function con la sesión de coordinación (nunca con la clave secreta). | [`functions.invoke`](../src/data/estudiantes.ts#L126) |
 | 4 | Supabase rechaza la llamada si no hay una sesión válida (`verify_jwt`). | [`verify_jwt = true`](../supabase/config.toml#L431) |
 | 5 | La función comprueba **quién llama** antes de leer nada: debe ser coordinación con verificación en dos pasos. La decisión la toma la base con `es_coordinacion()`. | [`esCoordinacion`](../supabase/functions/crear-cuentas/index.ts#L68) → [`esCoordinacion`](../supabase/functions/_shared/coordinacion.ts#L33) |
 | 6 | Valida la lista de ids (enteros, sin repetir, máximo 200). | [`leerIds`](../supabase/functions/crear-cuentas/index.ts#L38) |
@@ -283,25 +280,25 @@ la contraseña de una cuenta que no sea de estudiante ([`rol`](../supabase/funct
 
 | Paso | Qué pasa | Archivo y línea |
 |---|---|---|
-| 1 | La pantalla carga del año activo: estudiantes activos, oferta, preferencias y la propuesta más reciente con su historial. | [`cargar`](../src/data/asignacion.ts#L81) |
-| 2 | (Preescolar) Elige el centro de cada salón. | [`cambiarCentroSalon`](../src/pages/AdminAsignacion.tsx#L80) → [`elegirCentroSalon`](../src/data/asignacion.ts#L147) |
-| 3 | Pulsa **Generar propuesta**. Se vuelven a leer los datos y se ejecuta el algoritmo en el navegador. | [`generar`](../src/pages/AdminAsignacion.tsx#L110), [`asignar(prepararEntrada(…))`](../src/pages/AdminAsignacion.tsx#L115) |
+| 1 | La pantalla carga del año activo: estudiantes activos, oferta, preferencias y la propuesta más reciente con su historial. | [`cargar`](../src/data/asignacion.ts#L77) |
+| 2 | (Preescolar) Elige el centro de cada salón. | [`cambiarCentroSalon`](../src/pages/AdminAsignacion.tsx#L56) → [`elegirCentroSalon`](../src/data/asignacion.ts#L143) |
+| 3 | Pulsa **Generar propuesta**. Se vuelven a leer los datos y se ejecuta el algoritmo en el navegador. | [`generar`](../src/pages/AdminAsignacion.tsx#L86), [`asignar(prepararEntrada(…))`](../src/pages/AdminAsignacion.tsx#L91) |
 | 4 | El resultado se traduce al formato de la base (origen, ronda y motivo de cada estudiante). | [`aJsonPropuesta`](../src/lib/propuesta.ts#L29) |
-| 5 | Se guarda en una sola transacción: la base rechaza si ya hay una aprobada, borra las asignaciones del año, crea la propuesta en **borrador** y guarda las nuevas. Los triggers revisan grado, cupo y centro activo de cada una. | [`guardarPropuesta`](../src/data/asignacion.ts#L158) → [`guardar_propuesta`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L11) |
+| 5 | Se guarda en una sola transacción: la base rechaza si ya hay una aprobada, borra las asignaciones del año, crea la propuesta en **borrador** y guarda las nuevas. Los triggers revisan grado, cupo y centro activo de cada una. | [`guardarPropuesta`](../src/data/asignacion.ts#L154) → [`guardar_propuesta`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L11) |
 | 6 | Revisa el resumen, los pendientes y la ocupación. | [`ResumenPropuesta`](../src/pages/asignacion/ResumenPropuesta.tsx#L7), [`Pendientes`](../src/pages/asignacion/Pendientes.tsx#L9) |
 | 7 | Ajusta un estudiante: elige otro centro (solo activos, autorizados y con cupo) y escribe el motivo. | [`centrosParaAjuste`](../src/pages/asignacion/PanelAjuste.tsx#L16), [`validarAjuste`](../src/pages/asignacion/PanelAjuste.tsx#L28) |
-| 8 | La base aplica el ajuste y el trigger lo anota en el historial con quién, cuándo y por qué. | [`ajustar`](../src/data/asignacion.ts#L169) → [`ajustar_asignacion`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L56), [`app.change_reason`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L82), [`log_assignment_change`](../supabase/migrations/20261110144533_complementos_auth_y_corridas.sql#L48) |
-| 9 | Pulsa **Aprobar propuesta** y confirma. Solo se aprueba la más reciente en borrador. | [`aprobar`](../src/pages/AdminAsignacion.tsx#L133) → [`aprobar_propuesta`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L94) |
-| 10 | Si hace falta corregir, **Reabrir** con motivo la devuelve a borrador. | [`reabrir`](../src/pages/AdminAsignacion.tsx#L143) → [`reabrir_propuesta`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L111) |
+| 8 | La base aplica el ajuste y el trigger lo anota en el historial con quién, cuándo y por qué. | [`ajustar`](../src/data/asignacion.ts#L165) → [`ajustar_asignacion`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L56), [`app.change_reason`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L82), [`log_assignment_change`](../supabase/migrations/20261110144533_complementos_auth_y_corridas.sql#L48) |
+| 9 | Pulsa **Aprobar propuesta** y confirma. Solo se aprueba la más reciente en borrador. | [`aprobar`](../src/pages/AdminAsignacion.tsx#L109) → [`aprobar_propuesta`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L94) |
+| 10 | Si hace falta corregir, **Reabrir** con motivo la devuelve a borrador. | [`reabrir`](../src/pages/AdminAsignacion.tsx#L119) → [`reabrir_propuesta`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L111) |
 | 11 | Cada generación, aprobación y reapertura queda en el "libro de actas", que nadie puede editar. | [`log_assignment_run_event`](../supabase/migrations/20261120221545_historial_eventos_propuesta.sql#L31), [`HistorialPropuesta`](../src/pages/asignacion/HistorialPropuesta.tsx#L13) |
 
 ### 4.4 Se descarga un reporte
 
 | Paso | Qué pasa | Archivo y línea |
 |---|---|---|
-| 1 | En Asignación → Reportes, pulsa **Descargar Excel** en uno de los 4 reportes. | [`descargar`](../src/pages/asignacion/Reportes.tsx#L36) |
-| 2 | Una función pura arma el contenido: hojas, columnas y filas, con el título, el estado (BORRADOR o aprobada) y la fecha. | [`r.crear`](../src/pages/asignacion/Reportes.tsx#L41) → p. ej. [`reportePorGrupo`](../src/lib/reportes.ts#L130), [`filaTitulo`](../src/lib/reportes.ts#L87), [`nombreArchivo`](../src/lib/reportes.ts#L93) |
-| 3 | La librería de Excel se descarga solo en este momento (carga diferida). | [`import('../../lib/excelReportes')`](../src/pages/asignacion/Reportes.tsx#L46) |
+| 1 | En Asignación → Reportes, pulsa **Descargar Excel** en uno de los 4 reportes. | [`descargar`](../src/pages/asignacion/Reportes.tsx#L35) |
+| 2 | Una función pura arma el contenido: hojas, columnas y filas, con el título, el estado (BORRADOR o aprobada) y la fecha. | [`r.crear`](../src/pages/asignacion/Reportes.tsx#L40) → p. ej. [`reportePorGrupo`](../src/lib/reportes.ts#L130), [`filaTitulo`](../src/lib/reportes.ts#L87), [`nombreArchivo`](../src/lib/reportes.ts#L93) |
+| 3 | La librería de Excel se descarga solo en este momento (carga diferida). | [`import('../../lib/excelReportes')`](../src/pages/asignacion/Reportes.tsx#L45) |
 | 4 | Se crea el archivo: una hoja por grupo o por centro, encabezado verde claro, filtros y anchos de columna calculados. | [`crearArchivoExcel`](../src/lib/excelReportes.ts#L42), [`addWorksheet`](../src/lib/excelReportes.ts#L49), [`autoFilter`](../src/lib/excelReportes.ts#L84) |
 | 5 | El navegador descarga el archivo, por ejemplo `reporte_por_grupo_2027-01-20_BORRADOR.xlsx`. | [`descargarReporte`](../src/lib/excelReportes.ts#L97) → [`descargarArchivo`](../src/lib/descarga.ts#L5) |
 
@@ -590,7 +587,7 @@ además del código.
   [`MENSAJE_CREDENCIALES`](../src/lib/acceso.ts#L17).
 - No hay registro público: las cuentas de estudiantes las crea coordinación (sección 4.2).
 - La sesión se guarda en `sessionStorage`: se cierra al cerrar la pestaña, útil en computadores compartidos
-  ([`storage`](../src/lib/supabase.ts#L26)).
+  ([`storage`](../src/lib/supabase.ts#L22)).
 
 ### 7.2 Verificación en dos pasos (coordinación)
 
@@ -620,7 +617,7 @@ Las reglas de negocio importantes están repetidas en triggers y funciones (secc
 
 | Clave | Dónde está | Qué permite |
 |---|---|---|
-| **Publicable** (`VITE_SUPABASE_PUBLISHABLE_KEY`) | En el navegador (se lee en [`obtenerSupabase`](../src/lib/supabase.ts#L21)) y en las variables de Cloudflare | Nada por sí sola: todo pasa por RLS y la sesión. |
+| **Publicable** (`VITE_SUPABASE_PUBLISHABLE_KEY`) | En el navegador (se lee en [`obtenerSupabase`](../src/lib/supabase.ts#L17)) y en las variables de Cloudflare | Nada por sí sola: todo pasa por RLS y la sesión. |
 | **Secreta** | Solo dentro de las Edge Functions, como variable de entorno del servidor ([`leerClave`](../supabase/functions/_shared/coordinacion.ts#L11)) | Saltarse RLS. Se usa solo después de comprobar que quien llama es coordinación. |
 
 Ninguna clave está escrita en el código. `.env.local` (con la URL y la clave publicable para trabajar en el
@@ -658,7 +655,7 @@ Las vistas previas de Cloudflare quedan fuera a propósito.
 - Solo se guardan los datos que pide la carta (código, nombres, grado, grupo, jornada). No se pide el correo de los
   estudiantes ni el de los docentes.
 - El estudiante no ve su asignación, ni al docente, ni el cupo (secciones 6.4 y 6.5).
-- Los reportes recuerdan que contienen datos de menores ([`Ley 1581`](../src/pages/asignacion/Reportes.tsx#L85)).
+- Los reportes recuerdan que contienen datos de menores ([`Ley 1581`](../src/pages/asignacion/Reportes.tsx#L83)).
 - Las pruebas usan solo datos ficticios.
 
 ---
@@ -667,7 +664,7 @@ Las vistas previas de Cloudflare quedan fuera a propósito.
 
 ### 8.1 Qué se prueba
 
-211 pruebas automáticas, todas pasan. Prueban las **reglas puras** (no necesitan internet ni Supabase):
+209 pruebas automáticas, todas pasan. Prueban las **reglas puras** (no necesitan internet ni Supabase):
 
 | Archivo | Pruebas | Qué cubre |
 |---|---|---|
@@ -685,12 +682,11 @@ Las vistas previas de Cloudflare quedan fuera a propósito.
 | [`docentes.test.ts`](../src/lib/docentes.test.ts) | 11 | Nombres sin repetir, desactivar y eliminar. |
 | [`inscritos.test.ts`](../src/lib/inscritos.test.ts) | 4 | Centros que eligió cada estudiante y su centro asignado. |
 | [`paginacion.test.ts`](../src/lib/paginacion.test.ts) | 4 | Paginación de tablas. |
-| [`repositorio.test.ts`](../src/data/repositorio.test.ts) | 2 | Validaciones del modo demostración. |
 
 ### 8.2 Cómo ejecutarlas
 
 ```bash
-npm test          # las 211 pruebas (Vitest)
+npm test          # las 209 pruebas (Vitest)
 npx tsc -b        # revisa los tipos de TypeScript
 npm run lint      # revisa el estilo del código (oxlint)
 ```
@@ -723,7 +719,6 @@ PRUEBA_PASSWORD='…' node --env-file=.env.local scripts/prueba-funciones.mjs
 ```bash
 npm install                      # instala las dependencias
 npm run dev                      # app en http://localhost:5173 (inicio de sesión real)
-VITE_MODO_DEMO=1 npm run dev     # modo demostración, con datos ficticios y sin Supabase
 npm run build                    # revisa los tipos y genera la carpeta dist/
 npm run simulacion               # simulación 2027 con estudiantes ficticios
 ```

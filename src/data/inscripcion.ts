@@ -2,16 +2,14 @@
 // - Estudiante (`InscripcionEstudiante`): su fila, su oferta (sin docente ni cupo), sus preferencias y las fechas.
 //   En modo real la identidad sale SIEMPRE de la sesión (RLS y funciones de la base de datos), nunca de la pantalla.
 // - Coordinación (`fechasInscripcion`): leer y cambiar las fechas del año escolar activo.
-// - Modo demostración: datos simulados en memoria (la inscripción empieza abierta).
 // Las pantallas solo usan este archivo; nunca importan Supabase.
 
-import { MODO_DEMO, obtenerSupabase } from '../lib/supabase';
+import { obtenerSupabase } from '../lib/supabase';
 import {
-  MENSAJE_CIERRE_ANTES, MENSAJE_SIN_PERMISO, estadoInscripcion, mensajeErrorBD, type FechasInscripcion,
+  MENSAJE_CIERRE_ANTES, MENSAJE_SIN_PERMISO, mensajeErrorBD, type FechasInscripcion,
 } from '../lib/inscripcion';
 import { leerAnoActivo } from './anoEscolar';
 import { normalizarGrado, normalizarJornada } from './grados';
-import { repositorio } from './repositorio';
 import type { CodigoGrado, Estudiante, Jornada, OfertaPublica, Preferencias } from '../types';
 
 export interface InscripcionEstudiante {
@@ -118,44 +116,10 @@ class FechasSupabase implements FechasCoordinacion {
   }
 }
 
-// ── Demostración (datos simulados) ───────────────────────────────────────────
-
-const DIA_MS = 24 * 60 * 60 * 1000;
-/** Compartidas por coordinación y estudiantes de la demo. Empiezan abiertas: desde ayer hasta dentro de 7 días. */
-let fechasDemo: FechasInscripcion = {
-  abre: new Date(Date.now() - DIA_MS).toISOString(),
-  cierra: new Date(Date.now() + 7 * DIA_MS).toISOString(),
-};
-
-/** Inscripción de un estudiante de la demo (la identidad es el código con el que inició sesión). */
-export function inscripcionDemo(codigo: string): InscripcionEstudiante {
-  return {
-    async miEstudiante() {
-      return (await repositorio.listarEstudiantes()).find((e) => e.codigo === codigo) ?? null;
-    },
-    miOferta: () => repositorio.ofertaParaEstudiante(codigo),
-    misPreferencias: () => repositorio.obtenerPreferencias(codigo),
-    async misFechas() { return { ...fechasDemo }; },
-    async guardarMisPreferencias(ids) {
-      if (estadoInscripcion(fechasDemo) !== 'abierta') throw new Error('La inscripción no está abierta.');
-      await repositorio.guardarPreferencias(codigo, ids);
-    },
-  };
-}
-
-class FechasSimuladas implements FechasCoordinacion {
-  async leer() { return { ...fechasDemo }; }
-  async guardar(f: FechasInscripcion) {
-    exigirOrden(f);
-    fechasDemo = { ...f };
-    return { ...fechasDemo };
-  }
-}
-
 // ── Lo que usan las pantallas ────────────────────────────────────────────────
 
 /** Inscripción del estudiante con sesión real (Supabase). */
 export const inscripcionReal: InscripcionEstudiante = new InscripcionSupabase();
 
-/** Fechas de inscripción para coordinación (Supabase o demo, según VITE_MODO_DEMO). */
-export const fechasInscripcion: FechasCoordinacion = MODO_DEMO ? new FechasSimuladas() : new FechasSupabase();
+/** Fechas de inscripción para coordinación. */
+export const fechasInscripcion: FechasCoordinacion = new FechasSupabase();

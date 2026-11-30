@@ -1,6 +1,6 @@
 // Tipos de datos de la aplicación.
-// Reflejan las tablas de Supabase para que, cuando conectemos la base de datos,
-// solo haya que cambiar la "capa de datos" (src/data/repositorio.ts) y no las pantallas.
+// Reflejan las tablas de Supabase (campos en español ↔ columnas en inglés). La conversión entre
+// ambos la hace la capa de datos (src/data/); las pantallas solo usan estos tipos.
 
 import type { MotivoPendiente, RegistroSorteo } from './lib/asignacion';
 
@@ -170,6 +170,3 @@ export interface DatosAsignacion {
   eventos: EventoPropuesta[];
 }
 
-export type Sesion =
-  | { rol: 'estudiante'; estudiante: Estudiante }
-  | { rol: 'coordinacion'; nombre: string };

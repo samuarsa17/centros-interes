@@ -3,66 +3,49 @@
 Aplicación web para la inscripción y asignación de estudiantes a los Centros de Interés.
 Práctica de Tecnología en Desarrollo de Software (UNAB).
 
-> **Estado: prototipo de la semana 1.** Funciona con **datos ficticios en memoria**.
-> Todavía **no** está conectado a Supabase (se conectará cuando la seguridad y la autenticación estén listas).
+Publicada en **https://centros-interes-sfa.pages.dev** (Cloudflare Pages, se actualiza sola con cada cambio en `main`).
+Los datos viven en **Supabase** (PostgreSQL + Auth), protegidos con políticas RLS.
 
-## Qué incluye (semana 1 de la carta)
-
-| Requisito | Dónde está |
-|---|---|
-| Diseño de la interfaz | `src/pages/` + `src/index.css` (adaptable a computador y celular) |
-| Oferta de Centros de Interés cargada | `src/data/ofertaInicial.ts` (26 centros, 6 "por definir") |
-| Administración de la oferta (editar, agregar, filtrar) | `src/pages/AdminOferta.tsx` |
-| Importación de estudiantes desde Excel, con validación | `src/pages/AdminImportar.tsx` + `src/lib/excel.ts` |
-| Formulario de selección de 3 preferencias | `src/pages/SeleccionPreferencias.tsx` |
-| Diseño de la base de datos | Supabase (9 tablas) + `supabase/migrations/` |
+La explicación completa del código está en [`docs/explicacion-del-codigo.md`](docs/explicacion-del-codigo.md).
 
 ## Cómo ejecutarlo en tu computador
 
-Requisitos: [Node.js](https://nodejs.org) 20 o superior.
+Requisitos: [Node.js](https://nodejs.org) 22 o superior y un archivo `.env.local` con
+`VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` (solo la clave **publicable**; nunca la secreta).
 
 ```bash
 npm install      # instala las dependencias (solo la primera vez)
-npm run dev      # abre la app en http://localhost:5173
-npm run build    # genera la versión para publicar en la carpeta dist/
+npm run dev      # abre la app en http://localhost:5173 (inicio de sesión real)
+npm test         # pruebas automáticas
+npm run build    # revisa tipos y genera la versión para publicar en dist/
 ```
 
-Cuentas de demostración (contraseña `demo2027`):
-- Coordinación: `coordinacion`
-- Estudiantes: `DEMO-01` (4°), `DEMO-02` (1°), `DEMO-03` (7°), `DEMO-04` (Transición), `DEMO-05` (10°)
-
-Para probar la importación usa `ejemplos/estudiantes_prueba.xlsx`: tiene 56 filas correctas y 3 con errores a propósito.
+Para probar la importación usa `ejemplos/estudiantes_prueba.xlsx` (datos ficticios): tiene 56 filas correctas y
+3 con errores a propósito. `npm run simulacion` repite la simulación de la proyección 2027 con datos ficticios
+(`docs/simulacion_2027.md`).
 
 ## Organización del código
 
 ```
 src/
+  pages/                Pantallas (nunca hablan con Supabase directamente)
+  data/                 Capa de datos: la única parte que usa Supabase
+  lib/                  Reglas puras (algoritmo, validaciones, reportes) con sus pruebas
   types.ts              Tipos de datos (reflejan las tablas de Supabase)
-  data/
-    grados.ts           Lista cerrada de grados, paquetes y normalización ("Cuarto" → "4")
-    ofertaInicial.ts    Oferta entregada por el colegio
-    repositorio.ts      CAPA DE DATOS: hoy simulada; mañana Supabase
-  lib/excel.ts          Lectura/validación del Excel y plantilla
-  pages/                Pantallas
-supabase/migrations/    SQL para la base de datos (revisar antes de aplicar)
+supabase/
+  migrations/           Cambios a la base de datos (ya aplicados)
+  functions/            Edge Functions: crear cuentas y restablecer contraseñas
+scripts/                Simulación 2027 y pruebas contra Supabase
 ```
 
-**Idea clave:** las pantallas solo llaman a `repositorio`. Para conectar Supabase se escribe una nueva
-implementación de la interfaz `Repositorio` y no hay que tocar las pantallas.
+## Reglas de privacidad
 
-## Reglas de privacidad ya aplicadas en la interfaz
-
-- El estudiante **no ve** al docente líder ni el cupo (tipo `OfertaPublica`).
+- El estudiante **no ve** al docente líder, el cupo ni su asignación.
 - El estudiante solo ve centros **activos** y **autorizados para su grado**.
 - Preescolar no selecciona: ve un mensaje de que su docente asigna el centro.
 - El inicio de sesión responde lo mismo si el código no existe o si la contraseña es incorrecta.
-- No hay datos reales de estudiantes en el código.
-
-## Pendiente (siguientes semanas)
-
-- Autenticación real (código institucional + contraseña) con Supabase Auth y políticas RLS.
-- Conectar `repositorio` a Supabase.
-- Algoritmo de asignación, cupos, revisión de coordinación y reportes en Excel (semana 2).
+- Coordinación entra siempre con verificación en dos pasos.
+- No hay datos reales de estudiantes en el código ni en las pruebas.
 
 ## Nota sobre dependencias
 

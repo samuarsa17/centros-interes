@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Login } from './pages/Login';
 import { SeleccionPreferencias } from './pages/SeleccionPreferencias';
 import { AdminOferta } from './pages/AdminOferta';
@@ -9,15 +9,12 @@ import { VerificarCodigo } from './pages/VerificarCodigo';
 import { ActivarVerificacion } from './pages/ActivarVerificacion';
 import { IconoSalir } from './pages/Iconos';
 import { Logo } from './pages/Logo';
-import { repositorio } from './data/repositorio';
-import { inscripcionDemo, inscripcionReal } from './data/inscripcion';
+import { inscripcionReal } from './data/inscripcion';
 import {
   alCerrarseLaSesion, cerrarSesion, estadoActual, iniciarSesion, revisarConfiguracion,
   type EstadoAcceso,
 } from './data/autenticacion';
-import { MODO_DEMO } from './lib/supabase';
 import { MENSAJE_SIN_PERMISOS } from './lib/acceso';
-import type { Sesion } from './types';
 
 type VistaAdmin = 'oferta' | 'importar' | 'asignacion' | 'docentes';
 
@@ -28,45 +25,12 @@ const VISTAS: Record<VistaAdmin, ComponentType> = {
   docentes: AdminDocentes,
 };
 
-export default function App() {
-  return MODO_DEMO ? <AppDemo /> : <AppReal />;
-}
-
-// ── Modo demostración (VITE_MODO_DEMO=1): datos simulados, sin Supabase ──────
-
-function AppDemo() {
-  const [sesion, setSesion] = useState<Sesion | null>(null);
-  const [vista, setVista] = useState<VistaAdmin>('oferta');
-  // En la demo, la identidad del estudiante es el código con el que inició sesión.
-  const fuente = useMemo(
-    () => (sesion?.rol === 'estudiante' ? inscripcionDemo(sesion.estudiante.codigo) : null),
-    [sesion],
-  );
-
-  if (!sesion) {
-    return <Login demo alEnviar={async (u, c) => setSesion(await repositorio.iniciarSesion(u, c))} />;
-  }
-
-  const salir = () => { void repositorio.cerrarSesion(); setSesion(null); };
-  return (
-    <Marco
-      menu={sesion.rol === 'coordinacion' ? <MenuAdmin vista={vista} alCambiar={setVista} /> : null}
-      alSalir={salir}
-      pie="Modo demostración · datos ficticios · los cambios se pierden al recargar"
-    >
-      {fuente
-        ? <SeleccionPreferencias fuente={fuente} />
-        : <VistaActual vista={vista} />}
-    </Marco>
-  );
-}
-
 // ── Inicio de sesión real con Supabase Auth ──────────────────────────────────
 
-function AppReal() {
+export default function App() {
   // Si falta .env.local, se avisa en el inicio de sesión y no se intenta conectar.
   const [errorConfiguracion] = useState(revisarConfiguracion);
-  if (errorConfiguracion) return <Login demo={false} alEnviar={async () => { throw new Error(errorConfiguracion); }} aviso={errorConfiguracion} />;
+  if (errorConfiguracion) return <Login alEnviar={async () => { throw new Error(errorConfiguracion); }} aviso={errorConfiguracion} />;
   return <AppConectada />;
 }
 
@@ -114,7 +78,7 @@ function AppConectada() {
   }
 
   if (cargando) return <p className="sutil cargando-app">Cargando…</p>;
-  if (!estado) return <Login demo={false} alEnviar={entrar} aviso={aviso} />;
+  if (!estado) return <Login alEnviar={entrar} aviso={aviso} />;
 
   switch (estado.pantalla) {
     case 'verificar-codigo':
@@ -139,7 +103,7 @@ function AppConectada() {
         </Marco>
       );
     default:
-      return <Login demo={false} alEnviar={entrar} aviso={MENSAJE_SIN_PERMISOS} />;
+      return <Login alEnviar={entrar} aviso={MENSAJE_SIN_PERMISOS} />;
   }
 }
 

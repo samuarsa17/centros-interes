@@ -126,8 +126,6 @@ legend { font-weight: 600; font-size: .9rem; margin-bottom: .4rem; }
 .campo-codigo::placeholder { letter-spacing: .4em; }
 @media (max-width: 480px) { .acceso { padding: 1rem .75rem; justify-content: flex-start; } .acceso__panel, .acceso__form { padding: 1.5rem 1.25rem; }
   .acceso__pasos { display: none; } }
-.demo { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: .3rem; font-size: .9rem; background: var(--aviso-claro); color: var(--texto); border-radius: var(--radio); padding: 1rem 1.25rem; border: 1px solid var(--borde); }
-.demo strong { color: var(--aviso); }
 
 /* Estructura */
 .app { min-height: 100vh; display: flex; flex-direction: column; }

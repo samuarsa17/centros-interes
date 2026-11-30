@@ -7,8 +7,8 @@
 // Pasos:
 //   1. Genera ejemplos/simulacion_2027.xlsx.
 //   2. Lo importa con la MISMA función de la app (leerExcelEstudiantes).
-//   3. Genera preferencias válidas (algunos centros más populares) y las guarda con la
-//      MISMA validación de la app (guardarPreferencias). Preescolar: centro por salón.
+//   3. Genera preferencias válidas (algunos centros más populares) y las revisa con las
+//      MISMAS reglas del trigger de la base de datos. Preescolar: centro por salón (errorCentroSalon).
 //   4. Ejecuta el algoritmo con reparto proporcional por salón, con 3 semillas.
 //   5. Verifica cupos, que nadie aparezca dos veces y que nadie quede en un centro no autorizado.
 //   6. Escribe el informe en docs/simulacion_2027.md.
@@ -17,13 +17,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONTRASENA_DEMO, RepositorioSimulado } from '../src/data/repositorio';
-import { PREESCOLAR, esPreescolar, etiquetaGrado } from '../src/data/grados';
+import { OFERTA_INICIAL } from './ofertaInicial';
+import { PREESCOLAR, claveSalon, esPreescolar, etiquetaGrado } from '../src/data/grados';
 import { leerExcelEstudiantes } from '../src/lib/excel';
 import { asignar, crearGenerador, type ResultadoAsignacion } from '../src/lib/asignacion';
+import { errorCentroSalon, salonesPreescolar } from '../src/lib/preescolar';
 import { fechaHoraTitulo } from '../src/lib/textos';
 import { prepararEntrada, type Datos } from '../src/pages/asignacion/comun';
-import type { CodigoGrado, Estudiante, Jornada } from '../src/types';
+import type { CodigoGrado, Estudiante, Jornada, Preferencias } from '../src/types';
 
 // ─── Parámetros (se pueden cambiar) ──────────────────────────────────────────
 
@@ -115,46 +116,59 @@ interface Escenario {
   avisos: string[];
 }
 
-async function prepararEscenario(clave: 'A' | 'B', estudiantes: Estudiante[]): Promise<Escenario> {
-  const repo = new RepositorioSimulado(0, []); // sin los estudiantes DEMO
-  await repo.iniciarSesion('coordinacion', CONTRASENA_DEMO);
+/**
+ * Mismas reglas que valida el trigger de la base de datos al guardar preferencias
+ * (validate_student_preference): exactamente 3 distintas (o menos si hay menos), solo autorizadas.
+ */
+function errorPreferencias(preferencias: Preferencias, permitidas: ReadonlySet<number>): string | null {
+  if (preferencias.length !== Math.min(3, permitidas.size)) return 'Debes elegir tres opciones.';
+  if (new Set(preferencias).size !== preferencias.length) return 'No puedes repetir un Centro de Interés.';
+  if (preferencias.some((id) => !permitidas.has(id))) return 'El Centro de Interés no está autorizado para tu grado.';
+  return null;
+}
+
+function prepararEscenario(clave: 'A' | 'B', importados: Estudiante[]): Escenario {
   const avisos: string[] = [];
 
-  if (clave === 'B') {
-    for (const o of await repo.listarOferta()) {
-      if (o.estado === 'por_definir') await repo.guardarOferta({ ...o, estado: 'activo', docente: DOCENTE_HIPOTETICO });
-    }
-  }
-  await repo.importarEstudiantes(estudiantes);
+  // Oferta inicial 2027; en el escenario B, los centros "por definir" pasan a activos con un docente hipotético.
+  const oferta = structuredClone(OFERTA_INICIAL).map((o) => (clave === 'B' && o.estado === 'por_definir'
+    ? { ...o, estado: 'activo' as const, docente: DOCENTE_HIPOTETICO }
+    : o));
+
+  // Sin códigos repetidos (como la importación de la app).
+  const vistos = new Set<string>();
+  const estudiantes = importados.filter((e) => !vistos.has(e.codigo) && vistos.add(e.codigo));
 
   // Preescolar: cada salón a un centro de preescolar distinto (como harían sus docentes titulares).
-  const oferta = await repo.listarOferta();
+  // Se revisa con la MISMA regla de la app (errorCentroSalon: activo, autorizado y con cupo).
+  const centroPorSalon = new Map<string, number>();
   const centrosPreescolar = oferta.filter((o) => o.estado === 'activo' && o.grados.includes('PREJARDIN'));
-  const salones = await repo.listarAsignacionesPreescolar();
-  for (const [i, s] of salones.entries()) {
-    try {
-      await repo.guardarAsignacionPreescolar(s, centrosPreescolar[i % centrosPreescolar.length].id);
-    } catch (e) {
-      avisos.push(`Preescolar ${s.grupo}: ${(e as Error).message}`);
-    }
+  for (const [i, s] of salonesPreescolar(estudiantes, centroPorSalon).entries()) {
+    const ofertaId = centrosPreescolar[i % centrosPreescolar.length].id;
+    const error = errorCentroSalon(s, ofertaId, salonesPreescolar(estudiantes, centroPorSalon), oferta);
+    if (error) avisos.push(`Preescolar ${s.grupo}: ${error}`);
+    else centroPorSalon.set(claveSalon(s), ofertaId);
   }
 
   // Preferencias válidas, con algunos centros más populares.
   const azar = crearGenerador(SEMILLA_PREFERENCIAS);
+  const preferencias: Record<string, Preferencias> = {};
   for (const e of estudiantes) {
     if (esPreescolar(e.grado)) continue;
-    const permitidas = await repo.ofertaParaEstudiante(e.codigo);
+    const permitidas = oferta.filter((o) => o.estado === 'activo' && o.grados.includes(e.grado));
     const prefs = elegirPonderado(permitidas.map((o) => ({ id: o.id, peso: POPULARIDAD[o.nombre] ?? 1 })), 3, azar);
-    await repo.guardarPreferencias(e.codigo, prefs); // misma validación que la pantalla del estudiante
+    const error = errorPreferencias(prefs, new Set(permitidas.map((o) => o.id)));
+    if (error) throw new Error(`${e.codigo}: ${error}`);
+    preferencias[e.codigo] = prefs;
   }
 
-  const [lista, ofertaFinal, preferencias, salonesFinal] = await Promise.all([
-    repo.listarEstudiantes(), repo.listarOferta(), repo.listarPreferencias(), repo.listarAsignacionesPreescolar(),
-  ]);
   return {
     clave,
     nombre: clave === 'A' ? 'Escenario A — oferta actual' : 'Escenario B — hipotético: centros "por definir" activos',
-    datos: { estudiantes: lista, oferta: ofertaFinal, preferencias, salones: salonesFinal, propuesta: null, historial: [], eventos: [] },
+    datos: {
+      estudiantes, oferta, preferencias, salones: salonesPreescolar(estudiantes, centroPorSalon),
+      propuesta: null, historial: [], eventos: [],
+    },
     avisos,
   };
 }
@@ -390,7 +404,7 @@ async function main() {
 
   const escenarios: { e: Escenario; corridas: Corrida[] }[] = [];
   for (const clave of ['A', 'B'] as const) {
-    const e = await prepararEscenario(clave, importacion.validos);
+    const e = prepararEscenario(clave, importacion.validos);
     escenarios.push({ e, corridas: SEMILLAS.map((s) => correr(e.datos, s)) });
   }
   const tFin = performance.now();

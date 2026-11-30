@@ -31,7 +31,6 @@ export function Reportes({ datos }: { datos: Datos }) {
   const [generando, setGenerando] = useState<string | null>(null);
   const [error, setError] = useState('');
   const propuesta = datos.propuesta;
-  const enLinea = import.meta.env.VITE_DEMO_EN_LINEA === '1';
 
   async function descargar(r: (typeof REPORTES)[number]) {
     if (!propuesta) return;
@@ -62,7 +61,6 @@ export function Reportes({ datos }: { datos: Datos }) {
           La propuesta está en <strong>borrador</strong>: los reportes saldrán marcados como BORRADOR.
         </p>
       )}
-      {enLinea && <p className="ayuda">En la demo en línea la descarga de reportes está desactivada.</p>}
       <ul className="reportes">
         {REPORTES.map((r) => (
           <li key={r.id}>
@@ -73,7 +71,7 @@ export function Reportes({ datos }: { datos: Datos }) {
             <button
               className="boton"
               onClick={() => descargar(r)}
-              disabled={!propuesta || enLinea || generando !== null}
+              disabled={!propuesta || generando !== null}
             >
               <IconoDescargar /> {generando === r.id ? 'Generando…' : 'Descargar Excel'}
             </button>

@@ -1,21 +1,18 @@
 // Capa de datos de la OFERTA de Centros de Interés (center_offerings + interest_centers + teachers + offering_grades).
 // - Modo real: Supabase (solo coordinación con aal2, por RLS).
-// - Modo demostración: RepositorioSimulado.
 // Se cambian el cupo, el docente líder y si está activa, y se agregan centros (crear_oferta). Cambiar grados queda para después.
 // El docente se ELIGE de la lista (los docentes se crean y editan en la pantalla "Docentes", src/data/docentes.ts).
 // Las pantallas nunca importan Supabase: usan `ofertas`.
 
-import { MODO_DEMO, obtenerSupabase } from '../lib/supabase';
+import { obtenerSupabase } from '../lib/supabase';
 import { mensajeErrorBD, MENSAJE_SIN_PERMISO } from '../lib/inscripcion';
 import {
   errorCambioOferta, errorDocenteElegido, errorNuevaOferta, estadoOferta, prepararNuevaOferta,
   type CambiosOferta, type ContextoNuevaOferta, type ContextoOferta, type NuevaOferta,
 } from '../lib/oferta';
 import { leerAnoActivo } from './anoEscolar';
-import { listaDocentesDemo } from './docentes';
 import { GRADOS, normalizarGrado } from './grados';
 import { leerTodo } from './paginas';
-import { repositorio } from './repositorio';
 import type { CodigoGrado, Oferta } from '../types';
 
 export interface DatosOferta {
@@ -199,47 +196,4 @@ class OfertaSupabase implements RepositorioOferta {
   }
 }
 
-// ── Demostración (datos simulados) ───────────────────────────────────────────
-
-class OfertaSimulada implements RepositorioOferta {
-  async cargar(): Promise<DatosOferta> {
-    const [oferta, propuesta, preferencias, docentes] = await Promise.all([
-      repositorio.listarOferta(), repositorio.obtenerPropuesta(), repositorio.listarPreferencias(), listaDocentesDemo(),
-    ]);
-    const conteos: DatosOferta['conteos'] = {};
-    const sumar = (id: number, campo: 'asignados' | 'preferencias') => {
-      conteos[id] ??= { asignados: 0, preferencias: 0 };
-      conteos[id][campo]++;
-    };
-    for (const a of propuesta?.asignaciones ?? []) if (a.ofertaId !== null) sumar(a.ofertaId, 'asignados');
-    for (const lista of Object.values(preferencias)) for (const id of lista) sumar(id, 'preferencias');
-    // En la demo, la oferta guarda el NOMBRE del docente: se traduce a su id.
-    const docenteDe = Object.fromEntries(oferta.map((o) => [o.id, docentes.find((x) => x.nombre === o.docente)?.id ?? null]));
-    return { oferta, docentes: docentes.map((x) => ({ ...x })), docenteDe, propuestaAprobada: propuesta?.estado === 'aprobada', conteos };
-  }
-
-  async actualizar(id: number, cambios: CambiosOferta): Promise<void> {
-    const d = await this.cargar();
-    const actual = d.oferta.find((o) => o.id === id);
-    if (!actual) throw new Error('Ese Centro de Interés no existe.');
-    const error = errorCambioOferta(actual, cambios, contextoDe(d, id));
-    if (error) throw new Error(error);
-    const errorDocente = errorDocenteElegido(cambios.docenteId, d.docenteDe[id] ?? null, d.docentes);
-    if (errorDocente) throw new Error(errorDocente);
-    const docente = cambios.docenteId === null ? null : d.docentes.find((x) => x.id === cambios.docenteId)?.nombre ?? null;
-    await repositorio.guardarOferta({ ...actual, cupo: cambios.cupo, docente, estado: estadoOferta(cambios.activa, docente !== null) });
-  }
-
-  async crear(nueva: NuevaOferta): Promise<string> {
-    const d = await this.cargar();
-    const n = revisarNueva(nueva, d);
-    const docente = n.docenteId === null ? null : d.docentes.find((x) => x.id === n.docenteId)?.nombre ?? null;
-    await repositorio.guardarOferta({
-      id: 0, nombre: n.nombre, lineaFormacion: n.lineaFormacion, eje: n.eje, grados: n.grados,
-      docente, cupo: n.cupo, estado: estadoOferta(n.activa, docente !== null),
-    });
-    return n.nombre;
-  }
-}
-
-export const ofertas: RepositorioOferta = MODO_DEMO ? new OfertaSimulada() : new OfertaSupabase();
+export const ofertas: RepositorioOferta = new OfertaSupabase();

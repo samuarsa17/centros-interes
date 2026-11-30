@@ -1,5 +1,5 @@
 // Preescolar por salón: el centro lo eligen sus docentes titulares para todo el salón.
-// Reglas puras compartidas por la demo (RepositorioSimulado) y el modo real (src/data/asignacion.ts).
+// Reglas puras que usan la pantalla Asignación (src/data/asignacion.ts) y la simulación (scripts/).
 
 import { claveSalon, compararSalones, esPreescolar } from '../data/grados';
 import type { AsignacionGrupo, Estudiante, Oferta, Propuesta, Salon } from '../types';

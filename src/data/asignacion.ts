@@ -2,10 +2,9 @@
 // - Modo real: Supabase. Lee del año activo y escribe SOLO con las funciones de la base de datos
 //   guardar_propuesta, ajustar_asignacion, aprobar_propuesta y reabrir_propuesta (exigen aal2).
 //   El historial de la propuesta (assignment_run_events) lo escribe un trigger: la app SOLO lo lee.
-// - Modo demostración: delega en RepositorioSimulado (datos ficticios en memoria).
 // Las pantallas nunca importan Supabase: usan `asignacion`.
 
-import { MODO_DEMO, obtenerSupabase } from '../lib/supabase';
+import { obtenerSupabase } from '../lib/supabase';
 import { mensajeErrorBD } from '../lib/inscripcion';
 import { validarAjuste } from '../lib/ajustes';
 import type { ResultadoAsignacion } from '../lib/asignacion';
@@ -19,9 +18,8 @@ import { claveSalon } from './grados';
 import { estudiantes as repoEstudiantes } from './estudiantes';
 import { leerOfertaSupabase } from './oferta';
 import { leerTodo } from './paginas';
-import { repositorio } from './repositorio';
 import type {
-  DatosAsignacion, Estudiante, EventoPropuesta, Preferencias, Propuesta, Salon, TipoEventoPropuesta,
+  DatosAsignacion, Estudiante, EventoPropuesta, Preferencias, Propuesta, Salon,
 } from '../types';
 
 export type { DatosAsignacion };
@@ -37,8 +35,6 @@ export interface RepositorioAsignacion {
   reabrir(motivo: string): Promise<void>;
   /** Historial de la propuesta del año activo (generada, aprobada, reabierta), del más reciente al más antiguo. */
   listarEventosPropuesta(): Promise<EventoPropuesta[]>;
-  /** SOLO DEMOSTRACIÓN: preferencias ficticias para quienes no tengan. */
-  generarPreferenciasPrueba?(): Promise<number>;
 }
 
 // ── Supabase ─────────────────────────────────────────────────────────────────
@@ -211,53 +207,4 @@ class AsignacionSupabase implements RepositorioAsignacion {
   }
 }
 
-// ── Demostración (datos simulados) ───────────────────────────────────────────
-
-/** En la demo, el historial simulado trae juntos los ajustes y lo de la propuesta. */
-const EVENTO_DEMO: Partial<Record<string, TipoEventoPropuesta>> = {
-  generacion: 'generada', aprobacion: 'aprobada', reapertura: 'reabierta',
-};
-
-class AsignacionSimulada implements RepositorioAsignacion {
-  async cargar(): Promise<DatosAsignacion> {
-    const [estudiantes, oferta, preferencias, salones, propuesta, historial, eventos] = await Promise.all([
-      repositorio.listarEstudiantes(),
-      repositorio.listarOferta(),
-      repositorio.listarPreferencias(),
-      repositorio.listarAsignacionesPreescolar(),
-      repositorio.obtenerPropuesta(),
-      repositorio.listarHistorial(),
-      this.listarEventosPropuesta(),
-    ]);
-    return {
-      estudiantes, oferta, preferencias, salones, propuesta, eventos,
-      historial: historial.filter((c) => c.tipo === 'ajuste'),
-    };
-  }
-  async listarEventosPropuesta(): Promise<EventoPropuesta[]> {
-    const historial = await repositorio.listarHistorial(); // ya viene del más reciente al más antiguo
-    return historial.flatMap((c): EventoPropuesta[] => {
-      const evento = EVENTO_DEMO[c.tipo];
-      if (!evento) return [];
-      return [{
-        id: c.id, corrida: null, evento, usuario: c.usuario, fecha: c.fecha,
-        motivo: evento === 'reabierta' ? c.motivo : null,
-        detalle: evento === 'generada' ? c.detalle : null,
-      }];
-    });
-  }
-  elegirCentroSalon(salon: Salon, ofertaId: number | null) { return repositorio.guardarAsignacionPreescolar(salon, ofertaId); }
-  async guardarPropuesta(resultado: ResultadoAsignacion) { await repositorio.guardarPropuesta(resultado); }
-  async ajustar(codigo: string, ofertaId: number, motivo: string) {
-    const propuesta = await repositorio.obtenerPropuesta();
-    if (propuesta && !propuesta.asignaciones.some((a) => a.codigo === codigo)) {
-      throw new Error('Este estudiante no estaba en la propuesta. Genera la propuesta de nuevo para incluirlo.');
-    }
-    await repositorio.ajustarAsignacion(codigo, ofertaId, motivo);
-  }
-  async aprobar() { await repositorio.aprobarPropuesta(); }
-  async reabrir(motivo: string) { await repositorio.reabrirPropuesta(motivo); }
-  async generarPreferenciasPrueba() { return (await repositorio.generarPreferenciasPrueba?.()) ?? 0; }
-}
-
-export const asignacion: RepositorioAsignacion = MODO_DEMO ? new AsignacionSimulada() : new AsignacionSupabase();
+export const asignacion: RepositorioAsignacion = new AsignacionSupabase();

@@ -22,9 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-dist-demo
 
 # Variables de entorno (claves y secretos: nunca al repositorio)
 .env
 .env.*
 !.env.example
+
+# Caché de Vitest
+.vitest/

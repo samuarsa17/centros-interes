@@ -213,9 +213,7 @@ export function AdminImportar() {
           <li>Revisa el resultado y confirma. Las filas con errores no se importan.</li>
         </ol>
         <div className="pasos__botones">
-          {import.meta.env.VITE_DEMO_EN_LINEA === '1'
-            ? <span className="ayuda">En la demo en línea la descarga de la plantilla está desactivada.</span>
-            : <button type="button" className="boton" onClick={() => descargarPlantilla()}><IconoDescargar /> Descargar plantilla</button>}
+          <button type="button" className="boton" onClick={() => descargarPlantilla()}><IconoDescargar /> Descargar plantilla</button>
           <label className={`boton boton--primario cargar${errorCarga || ocupado ? ' boton--desactivado' : ''}`}>
             <IconoSubir /> {leyendo ? 'Leyendo…' : 'Seleccionar archivo Excel'}
             <input type="file" accept=".xlsx" onChange={alSeleccionar} hidden disabled={!!errorCarga || !!ocupado} />

@@ -26,7 +26,7 @@ export function Buscador({ datos, puedeAjustar, ajustando, onAjustar, panel }: {
       <h2>Buscar estudiante</h2>
       <div className="filtros filtros--tarjetas">
         <label className="filtros__buscar">Código, nombre o grupo
-          <input type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej.: 6A, Pérez o DEMO-03" />
+          <input type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej.: 6A, Pérez o 2027A015" />
         </label>
       </div>
       {q !== '' && encontrados.length === 0 && <p className="vacio">No hay estudiantes que coincidan.</p>}
