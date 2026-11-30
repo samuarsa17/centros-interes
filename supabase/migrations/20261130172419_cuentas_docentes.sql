@@ -1,4 +1,3 @@
--- NO APLICADA (número provisional): revisar y aprobar antes de aplicar. Al aplicarla, renombrar con la versión real.
 -- Cuentas de DOCENTES líderes: el docente entra con su correo institucional (rol "docente", sin verificación
 -- en dos pasos) y solo puede ver sus centros del año activo y, con la propuesta APROBADA, los estudiantes
 -- asignados a ellos (apellidos, nombres, grado, grupo y jornada). No lee ninguna tabla directamente:
