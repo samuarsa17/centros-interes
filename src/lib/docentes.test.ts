@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  LARGO_MAXIMO_NOMBRE, buscarDocente, claveDocente, errorDesactivar, errorEliminar, errorNombreDocente, filtrarDocentes,
-  limpiarNombre,
+  LARGO_MAXIMO_NOMBRE, buscarDocente, claveDocente, errorCorreoDocente, errorCrearCuenta, errorDesactivar, errorEliminar,
+  errorNombreDocente, filtrarDocentes, limpiarCorreo, limpiarNombre,
 } from './docentes';
 
 const docentes = [
@@ -59,6 +59,10 @@ describe('eliminar', () => {
     expect(errorEliminar({ nombre: 'Ana Pérez', activo: false, centros: [{ id: 5, nombre: 'Pintura', activo: false }] }))
       .toBe('No puedes eliminar a Ana Pérez: sigue registrado como docente de «Pintura» (inactivo). Cámbialo primero en Oferta.');
   });
+  it('no si todavía tiene cuenta', () => {
+    expect(errorEliminar({ nombre: 'Ana Pérez', activo: false, centros: [], conCuenta: true }))
+      .toBe('Primero quita la cuenta de Ana Pérez.');
+  });
   it('sí: inactivo y sin centros', () => {
     expect(errorEliminar({ nombre: 'Ana Pérez', activo: false, centros: [] })).toBeNull();
   });
@@ -71,5 +75,48 @@ describe('filtrarDocentes', () => {
     expect(filtrarDocentes(docentes, '', 'activos').map((d) => d.id)).toEqual([3, 1]);
     expect(filtrarDocentes(docentes, '', 'inactivos').map((d) => d.id)).toEqual([2]);
     expect(filtrarDocentes(docentes, 'josé', 'inactivos')).toEqual([]);
+  });
+});
+
+describe('correo del docente', () => {
+  const conCorreo = [
+    { id: 1, nombre: 'María José Gómez', correo: 'maria.gomez@colegio.edu.co', conCuenta: true },
+    { id: 2, nombre: 'Luis Peña', correo: 'luis.pena@colegio.edu.co', conCuenta: false },
+    { id: 3, nombre: 'Ana Pérez', correo: null, conCuenta: false },
+  ];
+  it('se guarda sin espacios y en minúsculas; vacío = sin correo', () => {
+    expect(limpiarCorreo('  Ana.Perez@Colegio.EDU.co ')).toBe('ana.perez@colegio.edu.co');
+    expect(limpiarCorreo('   ')).toBeNull();
+    expect(limpiarCorreo(null)).toBeNull();
+  });
+  it('es opcional', () => {
+    expect(errorCorreoDocente('', conCorreo, 3)).toBeNull();
+    expect(errorCorreoDocente('', conCorreo)).toBeNull();
+  });
+  it('exige un formato válido y máximo 254 caracteres', () => {
+    expect(errorCorreoDocente('ana.perez', conCorreo, 3)).toMatch(/correo válido/);
+    expect(errorCorreoDocente('ana perez@colegio.edu.co', conCorreo, 3)).toMatch(/correo válido/);
+    expect(errorCorreoDocente(`${'a'.repeat(250)}@x.co`, conCorreo, 3)).toMatch(/más de 254/);
+    expect(errorCorreoDocente('ana.perez@colegio.edu.co', conCorreo, 3)).toBeNull();
+  });
+  it('no se repite, sin importar mayúsculas (pero no choca consigo mismo)', () => {
+    expect(errorCorreoDocente('LUIS.PENA@colegio.edu.co', conCorreo, 3)).toBe('Ese correo ya está registrado para Luis Peña.');
+    expect(errorCorreoDocente('luis.pena@colegio.edu.co', conCorreo)).toMatch(/Luis Peña/);
+    expect(errorCorreoDocente('Luis.Pena@colegio.edu.co', conCorreo, 2)).toBeNull();
+  });
+  it('con cuenta no se puede cambiar ni borrar', () => {
+    expect(errorCorreoDocente('otro@colegio.edu.co', conCorreo, 1)).toMatch(/primero quita la cuenta/);
+    expect(errorCorreoDocente('', conCorreo, 1)).toMatch(/primero quita la cuenta/);
+    expect(errorCorreoDocente(' MARIA.GOMEZ@colegio.edu.co', conCorreo, 1)).toBeNull();
+  });
+});
+
+describe('crear la cuenta del docente', () => {
+  const base = { nombre: 'Ana Pérez', activo: true, correo: 'ana@colegio.edu.co', conCuenta: false };
+  it('activo, con correo y sin cuenta', () => {
+    expect(errorCrearCuenta(base)).toBeNull();
+    expect(errorCrearCuenta({ ...base, conCuenta: true })).toBe('Ana Pérez ya tiene cuenta.');
+    expect(errorCrearCuenta({ ...base, activo: false })).toMatch(/inactivo/);
+    expect(errorCrearCuenta({ ...base, correo: null })).toMatch(/no tiene correo/);
   });
 });

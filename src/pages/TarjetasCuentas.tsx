@@ -15,12 +15,15 @@ interface Props {
   /** Si un lote falló: cuántos quedaron sin procesar y por qué. */
   pendientes?: number;
   error?: string;
+  /** 'docentes': la tarjeta muestra el correo (no un código) y el aviso no habla de menores. */
+  tipo?: 'estudiantes' | 'docentes';
   alCerrar: () => void;
 }
 
-export function TarjetasCuentas({ titulo, tarjetas, resultados, pendientes = 0, error, alCerrar }: Props) {
+export function TarjetasCuentas({ titulo, tarjetas, resultados, pendientes = 0, error, tipo = 'estudiantes', alCerrar }: Props) {
   const [confirmando, setConfirmando] = useState(false);
   const hayContrasenas = tarjetas.length > 0;
+  const docentes = tipo === 'docentes';
 
   useEffect(() => {
     if (!hayContrasenas) return;
@@ -37,7 +40,7 @@ export function TarjetasCuentas({ titulo, tarjetas, resultados, pendientes = 0, 
       <div className="vista-tarjetas__controles">
         <header className="cabecera">
           <div>
-            <p className="eyebrow">Coordinación · Cuentas de estudiantes</p>
+            <p className="eyebrow">Coordinación · Cuentas de {docentes ? 'docentes' : 'estudiantes'}</p>
             <h1 id="titulo-tarjetas">{titulo}</h1>
           </div>
           <div className="modal__acciones">
@@ -49,7 +52,9 @@ export function TarjetasCuentas({ titulo, tarjetas, resultados, pendientes = 0, 
         {hayContrasenas && (
           <p className="alerta alerta--aviso" role="alert">
             <strong>Imprime o guarda estas tarjetas ahora. Las contraseñas no se podrán volver a ver.</strong>{' '}
-            Si las guardas como PDF, recuerda que contienen contraseñas de menores de edad: imprímelo y bórralo.
+            {docentes
+              ? 'Entrégala solo al docente. Si la guardas como PDF, imprímelo y bórralo.'
+              : 'Si las guardas como PDF, recuerda que contienen contraseñas de menores de edad: imprímelo y bórralo.'}
           </p>
         )}
 
@@ -92,7 +97,7 @@ export function TarjetasCuentas({ titulo, tarjetas, resultados, pendientes = 0, 
               <p className="tarjeta-cuenta__nombre">{t.nombreCompleto}</p>
               <p className="tarjeta-cuenta__salon">{t.salon}</p>
               <dl>
-                <dt>Código</dt><dd><code>{t.codigo}</code></dd>
+                <dt>{docentes ? 'Correo' : 'Código'}</dt><dd><code>{t.codigo}</code></dd>
                 <dt>Contraseña</dt><dd><code className="tarjeta-cuenta__clave">{t.contrasena}</code></dd>
               </dl>
               <p className="tarjeta-cuenta__direccion">Entra en <strong>{t.direccion}</strong></p>

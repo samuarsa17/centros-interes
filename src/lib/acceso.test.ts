@@ -15,6 +15,7 @@ describe('usuarioAIdentificador', () => {
     ['PRUEBA-0001', 'prueba-0001@estudiantes.invalid'],
     ['  2027A015 ', '2027a015@estudiantes.invalid'],
     ['Coordinacion-Prueba@Colegio.Invalid', 'coordinacion-prueba@colegio.invalid'],
+    ['Docente.Prueba@Colegio.Invalid', 'docente.prueba@colegio.invalid'],
     ['  coordinacion-prueba@colegio.invalid  ', 'coordinacion-prueba@colegio.invalid'],
   ])('%j → %s', (texto, esperado) => {
     expect(usuarioAIdentificador(texto)).toBe(esperado);
@@ -29,6 +30,9 @@ describe('decidirPantalla', () => {
   const casos: [unknown, NivelAal, NivelAal, string][] = [
     ['estudiante', 'aal1', 'aal1', 'estudiante'],
     ['estudiante', 'aal2', 'aal2', 'estudiante'],
+    ['docente', 'aal1', 'aal1', 'docente'],
+    ['docente', 'aal1', 'aal2', 'docente'],
+    ['Docente', 'aal1', 'aal1', 'sin-permisos'],
     ['coordinacion', 'aal2', 'aal2', 'coordinacion'],
     ['coordinacion', 'aal1', 'aal2', 'verificar-codigo'],
     ['coordinacion', 'aal1', 'aal1', 'activar-verificacion'],

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Login } from './pages/Login';
 import { SeleccionPreferencias } from './pages/SeleccionPreferencias';
+import { MisCentros } from './pages/MisCentros';
 import { AdminOferta } from './pages/AdminOferta';
 import { AdminImportar } from './pages/AdminImportar';
 import { AdminAsignacion } from './pages/AdminAsignacion';
@@ -89,6 +90,13 @@ function AppConectada() {
       return (
         <Marco alSalir={salir} pie="Inicio de sesión real">
           <SeleccionPreferencias fuente={inscripcionReal} />
+        </Marco>
+      );
+    case 'docente':
+      // Solo lectura: sus centros y, con la propuesta aprobada, sus estudiantes.
+      return (
+        <Marco alSalir={salir} pie="Inicio de sesión real">
+          <MisCentros />
         </Marco>
       );
     case 'coordinacion':

@@ -432,3 +432,6 @@ verify_jwt = true
 
 [functions.restablecer-contrasena]
 verify_jwt = true
+
+[functions.cuentas-docentes]
+verify_jwt = true

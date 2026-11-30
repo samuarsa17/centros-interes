@@ -52,7 +52,7 @@ export function Login({ alEnviar, aviso }: Props) {
           <p className="ayuda">Escribe los datos que te entregó coordinación.</p>
         </div>
         <label>
-          Código institucional (o correo, si eres de coordinación)
+          Código institucional (o correo, si eres docente o de coordinación)
           <input value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="username"
             placeholder="Ej. 2027A015" autoCapitalize="none" spellCheck={false} required />
         </label>

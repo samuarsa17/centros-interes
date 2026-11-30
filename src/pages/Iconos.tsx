@@ -78,3 +78,13 @@ export const IconoEliminar = () => (
     <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6 18 20H6L5 6" /><path d="M10 11v5" /><path d="M14 11v5" />
   </Icono>
 );
+
+/** Persona con un más: crear la cuenta de un docente. */
+export const IconoCrearCuenta = () => (
+  <Icono><circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0" /><path d="M19 8v6" /><path d="M16 11h6" /></Icono>
+);
+
+/** Persona con un menos: quitar la cuenta de un docente. */
+export const IconoQuitarCuenta = () => (
+  <Icono><circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0" /><path d="M16 11h6" /></Icono>
+);

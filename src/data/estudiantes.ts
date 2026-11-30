@@ -60,8 +60,8 @@ function aRegistrado(f: FilaStudents): EstudianteRegistrado {
   };
 }
 
-/** Mensaje del error de una Edge Function (su cuerpo trae { error: "..." }). */
-async function mensajeDeFuncion(error: unknown): Promise<string> {
+/** Mensaje del error de una Edge Function (su cuerpo trae { error: "..." }). También lo usa docentes.ts. */
+export async function mensajeDeFuncion(error: unknown): Promise<string> {
   if (error instanceof FunctionsHttpError) {
     try {
       const cuerpo = await (error.context as Response).json();

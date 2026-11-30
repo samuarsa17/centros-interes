@@ -5,6 +5,7 @@ import { codigoAIdentificador } from '../../supabase/functions/_shared/cuentas.t
 
 export type Pantalla =
   | 'estudiante'
+  | 'docente'
   | 'coordinacion'
   | 'verificar-codigo'
   | 'activar-verificacion'
@@ -40,6 +41,8 @@ export function usuarioAIdentificador(texto: string): string | null {
 /** Qué pantalla corresponde según el rol (app_metadata.rol) y el nivel de verificación. */
 export function decidirPantalla(e: { rol: unknown; aalActual: NivelAal; aalSiguiente: NivelAal }): Pantalla {
   if (e.rol === 'estudiante') return 'estudiante';
+  // Docente: entra con su correo y solo contraseña (decisión del 30 nov 2026); solo ve sus centros.
+  if (e.rol === 'docente') return 'docente';
   if (e.rol !== 'coordinacion') return 'sin-permisos';
   if (e.aalActual === 'aal2') return 'coordinacion';
   // aal1: si ya tiene un factor verificado, Supabase indica que puede subir a aal2.
