@@ -178,6 +178,14 @@ main { flex: 1; }
 .acciones { display: flex; flex-wrap: nowrap; gap: .4rem; }
 /* Pantalla del docente: estado, número de estudiantes y descarga de cada centro. */
 .acciones-centro { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.centro-docente__abrir { display: flex; align-items: flex-start; gap: .6rem; flex: 1 1 18rem; min-width: 0; padding: .25rem;
+  margin: -.25rem; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.centro-docente__abrir:hover { background: var(--primario-claro); }
+.centro-docente__abrir h2 { color: var(--primario); }
+.centro-docente__flecha { display: inline-grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; margin-top: .1rem;
+  color: var(--primario); transform: rotate(-90deg); transition: transform .15s ease; }
+.centro-docente__flecha--abierta { transform: none; }
+@media (prefers-reduced-motion: reduce) { .centro-docente__flecha { transition: none; } }
 /* Correo del docente debajo del estado de su cuenta. */
 .correo-docente { display: block; font-size: .8rem; margin-top: .2rem; overflow-wrap: anywhere; }
 .tabla td:has(> .acciones) { width: 1%; white-space: nowrap; }

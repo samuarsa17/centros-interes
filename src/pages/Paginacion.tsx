@@ -3,17 +3,19 @@
 
 import type { Pagina } from '../lib/paginacion';
 
-export function Paginacion<T>({ pagina, nombre, onCambiar }: {
+export function Paginacion<T>({ pagina, nombre, singular, onCambiar }: {
   pagina: Pagina<T>;
   /** En plural, p. ej. "docentes". */
   nombre: string;
+  /** En singular, p. ej. "docente": se usa cuando el total es 1. */
+  singular?: string;
   onCambiar: (pagina: number) => void;
 }) {
   if (pagina.total === 0) return null;
   return (
     <nav className="paginacion" aria-label={`Paginación de ${nombre}`}>
       <p className="paginacion__resumen" aria-live="polite">
-        Mostrando {pagina.desde}–{pagina.hasta} de {pagina.total} {nombre}
+        Mostrando {pagina.desde}–{pagina.hasta} de {pagina.total} {pagina.total === 1 && singular ? singular : nombre}
       </p>
       {pagina.totalPaginas > 1 && (
         <div className="paginacion__controles">

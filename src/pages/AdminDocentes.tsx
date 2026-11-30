@@ -283,7 +283,7 @@ export function AdminDocentes() {
             )}
           </tbody>
         </table>
-        <Paginacion pagina={pagina} nombre="docentes" onCambiar={setNumeroPagina} />
+        <Paginacion pagina={pagina} nombre="docentes" singular="docente" onCambiar={setNumeroPagina} />
       </div>
 
       {ventana && (ventana.modo === 'agregar' || ventana.modo === 'editar') && (

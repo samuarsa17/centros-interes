@@ -314,7 +314,7 @@ export function AdminImportar() {
             <TablaSalon datos={s.estudiantes} centros={centros} ocupado={!!ocupado} alRestablecer={setARestablecer} />
           </details>
         ))}
-        <Paginacion pagina={pagina} nombre="salones" onCambiar={setNumeroPagina} />
+        <Paginacion pagina={pagina} nombre="salones" singular="salón" onCambiar={setNumeroPagina} />
       </div>
       </div>
 

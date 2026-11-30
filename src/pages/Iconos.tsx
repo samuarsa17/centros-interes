@@ -88,3 +88,8 @@ export const IconoCrearCuenta = () => (
 export const IconoQuitarCuenta = () => (
   <Icono><circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0" /><path d="M16 11h6" /></Icono>
 );
+
+/** Ángulo hacia abajo: abrir o cerrar una sección plegable (se gira hacia la derecha cuando está cerrada). */
+export const IconoDesplegar = () => (
+  <Icono><path d="m6 9 6 6 6-6" /></Icono>
+);

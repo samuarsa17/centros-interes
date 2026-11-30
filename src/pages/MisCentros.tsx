@@ -1,5 +1,6 @@
 // Pantalla del DOCENTE: sus Centros de Interés del año activo y, con la propuesta APROBADA, los estudiantes
 // asignados a cada uno (apellidos, nombres, grado, grupo y jornada), con descarga en Excel. Solo lectura.
+// Cada centro es plegable (así la página no se alarga con varios centros); si tiene uno solo, aparece abierto.
 // Solo usa la capa de datos `cargarMisCentros`; las reglas están en src/lib/misCentros.ts.
 
 import { useEffect, useState } from 'react';
@@ -10,7 +11,7 @@ import {
 } from '../lib/misCentros';
 import { paginar } from '../lib/paginacion';
 import { etiquetaJornada } from '../lib/textos';
-import { IconoDescargar } from './Iconos';
+import { IconoDescargar, IconoDesplegar } from './Iconos';
 import { Paginacion } from './Paginacion';
 
 const POR_PAGINA = 15;
@@ -59,7 +60,9 @@ export function MisCentros() {
 
           {datos.centros.length === 0
             ? <p className="tarjeta vacio">Todavía no tienes Centros de Interés asignados este año. Comunícate con coordinación.</p>
-            : datos.centros.map((c) => <TarjetaCentro key={c.id} centro={c} aprobada={aprobada} />)}
+            : datos.centros.map((c) => (
+              <TarjetaCentro key={c.id} centro={c} aprobada={aprobada} abiertoAlInicio={datos.centros.length === 1} />
+            ))}
 
           {aprobada && (
             <p className="ayuda">
@@ -73,17 +76,36 @@ export function MisCentros() {
   );
 }
 
-function TarjetaCentro({ centro: c, aprobada }: { centro: CentroConEstudiantes; aprobada: boolean }) {
+function TarjetaCentro({ centro: c, aprobada, abiertoAlInicio }: {
+  centro: CentroConEstudiantes;
+  aprobada: boolean;
+  abiertoAlInicio: boolean;
+}) {
   const [numeroPagina, setNumeroPagina] = useState(1);
+  const [abierto, setAbierto] = useState(abiertoAlInicio);
   const pagina = paginar(c.estudiantes, numeroPagina, POR_PAGINA);
+  // Solo se puede abrir cuando hay una lista que mostrar (propuesta aprobada).
+  const plegable = aprobada;
+  const idLista = `lista-centro-${c.id}`;
+  const titulo = (
+    <>
+      <h2>{c.nombre}</h2>
+      <p className="ayuda">{c.lineaFormacion} · {c.eje} · Grados: {resumenGrados(c.grados)}</p>
+    </>
+  );
 
   return (
-    <article className="tarjeta">
+    <article className="tarjeta centro-docente">
       <div className="cabecera">
-        <div>
-          <h2>{c.nombre}</h2>
-          <p className="ayuda">{c.lineaFormacion} · {c.eje} · Grados: {resumenGrados(c.grados)}</p>
-        </div>
+        {plegable
+          ? (
+            <button type="button" className="centro-docente__abrir" aria-expanded={abierto} aria-controls={idLista}
+              onClick={() => setAbierto((a) => !a)}>
+              <span className={`centro-docente__flecha${abierto ? ' centro-docente__flecha--abierta' : ''}`}><IconoDesplegar /></span>
+              <span>{titulo}</span>
+            </button>
+          )
+          : <div>{titulo}</div>}
         <div className="acciones-centro">
           {!c.activa && <span className="chip chip--inactivo">Inactivo</span>}
           {aprobada && <span className="chip chip--aprobada">{c.estudiantes.length} estudiante{c.estudiantes.length === 1 ? '' : 's'}</span>}
@@ -91,10 +113,10 @@ function TarjetaCentro({ centro: c, aprobada }: { centro: CentroConEstudiantes; 
         </div>
       </div>
 
-      {aprobada && (c.estudiantes.length === 0
+      {plegable && abierto && (c.estudiantes.length === 0
         ? <p className="vacio">No hay estudiantes asignados a este centro.</p>
         : (
-          <>
+          <div id={idLista}>
             <div className="tabla-envoltura">
               <table className="tabla">
                 <thead><tr><th>N°</th><th>Apellidos</th><th>Nombres</th><th>Grado</th><th>Grupo</th><th>Jornada</th></tr></thead>
@@ -112,8 +134,8 @@ function TarjetaCentro({ centro: c, aprobada }: { centro: CentroConEstudiantes; 
                 </tbody>
               </table>
             </div>
-            <Paginacion pagina={pagina} nombre="estudiantes" onCambiar={setNumeroPagina} />
-          </>
+            <Paginacion pagina={pagina} nombre="estudiantes" singular="estudiante" onCambiar={setNumeroPagina} />
+          </div>
         ))}
     </article>
   );
