@@ -4,7 +4,7 @@
 // Solo se elimina a un docente INACTIVO, sin cuenta y que no esté registrado en ningún centro; no se desactiva a
 // quien dirige un centro activo. Solo usa la capa de datos `docentes`. Los estudiantes nunca ven a los docentes.
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { docentes, type CuentaDocente, type Docente } from '../data/docentes';
 import {
   errorCorreoDocente, errorCrearCuenta, errorDesactivar, errorEliminar, errorNombreDocente, filtrarDocentes,
@@ -49,6 +49,11 @@ export function AdminDocentes() {
   const [ocupado, setOcupado] = useState(false);
   const [numeroPagina, setNumeroPagina] = useState(1);
   const [tarjeta, setTarjeta] = useState<{ titulo: string; tarjeta: Tarjeta } | null>(null);
+  // Los avisos salen arriba de la página: si se pulsó un botón de la tabla, se desplaza hasta el aviso para que se vea.
+  const refAviso = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (aviso) refAviso.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [aviso]);
 
   const recargar = useCallback(async () => {
     try {
@@ -173,7 +178,7 @@ export function AdminDocentes() {
       </header>
 
       {errorCarga && <p className="alerta alerta--error" role="alert">{errorCarga}</p>}
-      {aviso && <p className={`alerta alerta--${aviso.tipo}`} role={aviso.tipo === 'error' ? 'alert' : 'status'}>{aviso.texto}</p>}
+      {aviso && <p ref={refAviso} className={`alerta alerta--${aviso.tipo}`} role={aviso.tipo === 'error' ? 'alert' : 'status'}>{aviso.texto}</p>}
 
       <div className="resumen resumen--tarjetas">
         <div className="resumen__tarjeta resumen__tarjeta--total"><strong>{todos.length}</strong><span>docentes registrados</span></div>

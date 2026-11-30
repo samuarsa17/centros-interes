@@ -69,7 +69,10 @@ export async function mensajeDeFuncion(error: unknown): Promise<string> {
     } catch { /* cuerpo no JSON */ }
     return `La operación falló (código ${(error.context as Response).status}).`;
   }
-  return 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.';
+  // Sin respuesta: no hay internet o el navegador bloqueó la llamada porque la app se abrió desde una dirección no
+  // autorizada (por ejemplo una vista previa de Cloudflare; ver ORIGENES_PERMITIDOS).
+  return 'No se pudo comunicar con el servidor. Revisa tu internet. Si abriste la app desde otra dirección (por ejemplo '
+    + 'una vista previa), usa el sitio oficial https://centros-interes-sfa.pages.dev o tu computador (localhost:5173).';
 }
 
 class EstudiantesSupabase implements RepositorioEstudiantes {
