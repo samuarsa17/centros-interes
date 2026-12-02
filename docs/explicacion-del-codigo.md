@@ -3,7 +3,7 @@
 Aplicación web para inscribir y asignar a los estudiantes de la I.E. San Francisco de Asís (Bucaramanga) en los
 Centros de Interés. Los estudiantes eligen, en orden, tres centros autorizados para su grado. Coordinación administra
 la oferta, genera una propuesta de asignación con un sorteo justo y auditable, la ajusta, la aprueba y descarga los
-reportes en Excel.
+reportes en Excel. Cada docente líder consulta sus centros y, con la asignación aprobada, la lista de sus estudiantes.
 
 ## Cómo leer este documento
 
@@ -11,7 +11,7 @@ reportes en Excel.
   [glosario](#10-glosario).
 - Los enlaces llevan al archivo y a la **línea exacta**, por ejemplo
   [`asignar`](../src/lib/asignacion.ts#L226). Funcionan en GitHub y en VS Code.
-- Los números de línea se verificaron el **27 de noviembre de 2026** en la rama `Develop`, después de quitar el modo demostración. Si el
+- Los números de línea se verificaron el **2 de diciembre de 2026** en la rama `Develop`, con las cuentas de docentes. Si el
   código cambia después, algunos números pueden moverse unas líneas: el nombre de la función sigue siendo la referencia.
 - Todos los ejemplos usan datos **ficticios**. El documento no contiene claves, contraseñas ni datos de estudiantes.
 
@@ -30,21 +30,21 @@ reportes en Excel.
 | · Auth | Inicio de sesión | Contraseñas, sesiones y verificación en dos pasos (TOTP). |
 | · RLS | Seguridad por filas | Decide, fila por fila, qué puede leer o cambiar cada usuario. |
 | · Triggers y funciones RPC | Código dentro de la base | Validan reglas (cupos, grados, fechas) y hacen operaciones "todo o nada". |
-| · Edge Functions | Pequeños programas en el servidor | Crear cuentas de estudiantes y restablecer contraseñas (necesitan una clave secreta que nunca llega al navegador). |
+| · Edge Functions | Pequeños programas en el servidor | Crear cuentas de estudiantes y de docentes, restablecer contraseñas y quitar cuentas de docentes (necesitan una clave secreta que nunca llega al navegador). |
 | **GitHub** | Repositorio de código | Guarda el código y su historia. Cada cambio en la rama `main` se publica solo en Cloudflare. |
 
 ### 1.2 Cómo se comunican
 
 ```mermaid
 flowchart LR
-  U["Navegador<br/>(estudiante o coordinación)"]
+  U["Navegador<br/>(estudiante, docente o coordinación)"]
   GH["GitHub<br/>rama main"]
   CF["Cloudflare Pages<br/>archivos de la app"]
   subgraph SB["Supabase"]
     AUTH["Auth<br/>contraseña + TOTP"]
     API["API REST<br/>tablas y funciones RPC"]
     DB[("PostgreSQL<br/>RLS + triggers")]
-    EF["Edge Functions<br/>crear-cuentas<br/>restablecer-contrasena"]
+    EF["Edge Functions<br/>crear-cuentas<br/>restablecer-contrasena<br/>cuentas-docentes"]
   end
   GH -- "push → build automático" --> CF
   CF -- "HTML, JS, CSS" --> U
@@ -95,8 +95,8 @@ función.) Para practicar sin datos reales se importa el Excel ficticio `ejemplo
 
 | Archivo | Qué es |
 |---|---|
-| [`App.tsx`](../src/App.tsx#L30) | Punto de entrada: decide qué pantalla mostrar según la sesión (no hay enrutador). |
-| [`Login.tsx`](../src/pages/Login.tsx#L11) | Inicio de sesión (estudiantes con código, coordinación con correo). |
+| [`App.tsx`](../src/App.tsx#L31) | Punto de entrada: decide qué pantalla mostrar según la sesión (no hay enrutador). |
+| [`Login.tsx`](../src/pages/Login.tsx#L11) | Inicio de sesión (estudiantes con código; docentes y coordinación con correo). |
 | [`VerificarCodigo.tsx`](../src/pages/VerificarCodigo.tsx#L13) | Coordinación escribe el código de 6 dígitos de su app autenticadora. |
 | [`ActivarVerificacion.tsx`](../src/pages/ActivarVerificacion.tsx#L14) | Coordinación activa la verificación en dos pasos (código QR). |
 | [`SeleccionPreferencias.tsx`](../src/pages/SeleccionPreferencias.tsx#L22) | El estudiante elige sus 3 centros en orden. |
@@ -104,8 +104,9 @@ función.) Para practicar sin datos reales se importa el Excel ficticio `ejemplo
 | [`AgregarCentro.tsx`](../src/pages/AgregarCentro.tsx#L35) | Ventana para agregar un centro al año activo. |
 | [`AdminImportar.tsx`](../src/pages/AdminImportar.tsx#L40) | Coordinación: estudiantes (importar Excel, salones, cuentas, inscripción). |
 | [`SeccionInscripcion.tsx`](../src/pages/SeccionInscripcion.tsx#L15) | Fechas de apertura y cierre de la inscripción. |
-| [`TarjetasCuentas.tsx`](../src/pages/TarjetasCuentas.tsx#L21) | Tarjetas imprimibles con código y contraseña. |
-| [`AdminDocentes.tsx`](../src/pages/AdminDocentes.tsx#L25) | Coordinación: docentes líderes. |
+| [`TarjetasCuentas.tsx`](../src/pages/TarjetasCuentas.tsx#L23) | Tarjetas imprimibles con la contraseña (código del estudiante o correo del docente). |
+| [`AdminDocentes.tsx`](../src/pages/AdminDocentes.tsx#L42) | Coordinación: docentes líderes, su correo y su cuenta (crear, restablecer contraseña, quitar). |
+| [`MisCentros.tsx`](../src/pages/MisCentros.tsx#L19) | El docente ve sus centros y, con la asignación aprobada, sus estudiantes (con descarga en Excel). |
 | [`AdminAsignacion.tsx`](../src/pages/AdminAsignacion.tsx#L20) | Coordinación: generar, ajustar, aprobar y reportar la asignación. |
 | [`Iconos.tsx`](../src/pages/Iconos.tsx#L6), [`Logo.tsx`](../src/pages/Logo.tsx#L8), [`Paginacion.tsx`](../src/pages/Paginacion.tsx#L6) | Piezas visuales reutilizables (iconos, escudo, paginación). |
 
@@ -131,11 +132,12 @@ Cada archivo exporta una sola variable (por ejemplo `ofertas` o `asignacion`) co
 | Archivo | Qué hace |
 |---|---|
 | [`autenticacion.ts`](../src/data/autenticacion.ts#L53) | Iniciar sesión, verificación en dos pasos, cerrar sesión. |
-| [`estudiantes.ts`](../src/data/estudiantes.ts#L75) | Listar e importar estudiantes; llamar a las Edge Functions de cuentas. |
+| [`estudiantes.ts`](../src/data/estudiantes.ts#L78) | Listar e importar estudiantes; llamar a las Edge Functions de cuentas. |
 | [`inscripcion.ts`](../src/data/inscripcion.ts#L44) | Lo del estudiante (su oferta, sus preferencias, guardar) y las fechas de inscripción. |
 | [`inscritos.ts`](../src/data/inscritos.ts#L19) | Qué eligió cada estudiante y qué centro tiene (pantalla Estudiantes). |
 | [`oferta.ts`](../src/data/oferta.ts#L122) | Leer, editar y agregar centros. |
-| [`docentes.ts`](../src/data/docentes.ts#L39) | Docentes líderes. |
+| [`docentes.ts`](../src/data/docentes.ts#L69) | Docentes líderes; crear, restablecer y quitar sus cuentas con la Edge Function [`cuentas-docentes`](../src/data/docentes.ts#L59). |
+| [`misCentros.ts`](../src/data/misCentros.ts#L31) | Lo que ve el docente: sus centros y sus estudiantes. |
 | [`asignacion.ts`](../src/data/asignacion.ts#L67) | Cargar la propuesta y llamar a las funciones que la guardan, ajustan, aprueban y reabren. |
 | [`anoEscolar.ts`](../src/data/anoEscolar.ts#L12), [`paginas.ts`](../src/data/paginas.ts#L6) | Año escolar activo; lectura por páginas de 1000 filas. |
 | [`grados.ts`](../src/data/grados.ts#L95) | Catálogo cerrado de grados y su normalización ("4°", "Cuarto" → `4`). |
@@ -149,9 +151,10 @@ Cada archivo exporta una sola variable (por ejemplo `ofertas` o `asignacion`) co
 | [`propuesta.ts`](../src/lib/propuesta.ts#L29) | Traducción entre la propuesta de la app y las tablas de la base. |
 | [`preescolar.ts`](../src/lib/preescolar.ts#L8) | Preescolar por salón. |
 | [`oferta.ts`](../src/lib/oferta.ts#L43) | Reglas para editar y agregar centros. |
-| [`docentes.ts`](../src/lib/docentes.ts#L41) | Reglas de docentes (nombres sin repetir, desactivar, eliminar). |
+| [`docentes.ts`](../src/lib/docentes.ts#L46) | Reglas de docentes (nombres y correos sin repetir, crear cuenta, desactivar, eliminar). |
+| [`misCentros.ts`](../src/lib/misCentros.ts#L59) | Pantalla del docente: agrupar y ordenar sus estudiantes por centro y armar el Excel. |
 | [`inscripcion.ts`](../src/lib/inscripcion.ts#L36) | Inscripción abierta o cerrada, hora de Colombia, mensajes de error de la base. |
-| [`acceso.ts`](../src/lib/acceso.ts#L41) | Qué pantalla corresponde a cada usuario; mensajes de inicio de sesión. |
+| [`acceso.ts`](../src/lib/acceso.ts#L42) | Qué pantalla corresponde a cada usuario; mensajes de inicio de sesión. |
 | [`excel.ts`](../src/lib/excel.ts#L53) | Leer el Excel de estudiantes y descargar la plantilla. |
 | [`reportes.ts`](../src/lib/reportes.ts#L130), [`excelReportes.ts`](../src/lib/excelReportes.ts#L42) | Contenido de los 4 reportes y su conversión a archivo Excel. |
 | [`creacionCuentas.ts`](../src/lib/creacionCuentas.ts#L33) | Crear cuentas por lotes y armar las tarjetas. |
@@ -186,6 +189,7 @@ crearon en Supabase antes de usar migraciones, por eso no están aquí (ver [6.6
 | [`…221545_historial_eventos_propuesta`](../supabase/migrations/20261120221545_historial_eventos_propuesta.sql#L6) | "Libro de actas" de la propuesta (generada, aprobada, reabierta). |
 | [`…182236_cuentas_coordinacion`](../supabase/migrations/20261122182236_cuentas_coordinacion.sql#L1) | Correos de coordinación para mostrar quién hizo cada cambio. |
 | [`…150156_crear_oferta`](../supabase/migrations/20261123150156_crear_oferta.sql#L11) | Agregar un centro "todo o nada". |
+| [`…172419_cuentas_docentes`](../supabase/migrations/20261130172419_cuentas_docentes.sql#L8) | Cuentas de docentes: vínculo docente↔cuenta, correo único y las funciones de solo lectura del docente. |
 
 ### 2.6 `supabase/functions`: las Edge Functions
 
@@ -193,6 +197,7 @@ crearon en Supabase antes de usar migraciones, por eso no están aquí (ver [6.6
 |---|---|
 | [`crear-cuentas/index.ts`](../supabase/functions/crear-cuentas/index.ts#L63) | Crea las cuentas de los estudiantes y devuelve las contraseñas una sola vez. |
 | [`restablecer-contrasena/index.ts`](../supabase/functions/restablecer-contrasena/index.ts#L10) | Genera una contraseña nueva para un estudiante. |
+| [`cuentas-docentes/index.ts`](../supabase/functions/cuentas-docentes/index.ts#L35) | Crea, restablece o quita la cuenta de un docente; devuelve la contraseña una sola vez. |
 | [`_shared/coordinacion.ts`](../supabase/functions/_shared/coordinacion.ts#L33) | Comprueba que quien llama es coordinación con verificación en dos pasos. |
 | [`_shared/cuentas.ts`](../supabase/functions/_shared/cuentas.ts#L49) | Código → identificador `.invalid`; generador de contraseñas. También lo usa el navegador. |
 | [`_shared/cors.ts`](../supabase/functions/_shared/cors.ts#L14) | Solo responde a los orígenes permitidos (CORS). |
@@ -209,8 +214,8 @@ crearon en Supabase antes de usar migraciones, por eso no están aquí (ver [6.6
 
 ### 2.8 Las pruebas
 
-Están junto al código que prueban, con el mismo nombre y terminación `.test.ts`: 13 archivos en `src/lib`, uno en
-`src/data` y uno en `supabase/functions/_shared`. Ver la [sección 8](#8-pruebas).
+Están junto al código que prueban, con el mismo nombre y terminación `.test.ts`: 14 archivos en `src/lib` y uno en
+`supabase/functions/_shared`. Ver la [sección 8](#8-pruebas).
 
 ---
 
@@ -221,8 +226,8 @@ la base de datos aplica aunque alguien intentara saltarse la app.
 
 | # | Requisito | Dónde se cumple en la app | Respaldo en la base |
 |---|---|---|---|
-| 1 | **Importar estudiantes desde Excel** (apellidos, nombres, código, grado, grupo, jornada) | [`leerExcelEstudiantes`](../src/lib/excel.ts#L53) revisa cada fila: [`columnasFaltantes`](../src/lib/excel.ts#L77), [`Falta`](../src/lib/excel.ts#L96) de cada campo, [`normalizarGrado`](../src/lib/excel.ts#L98), [`motivoCodigoInvalido`](../src/lib/excel.ts#L106), [`Código repetido`](../src/lib/excel.ts#L108) y [`ya está cargado`](../src/lib/excel.ts#L110). Se guarda con [`importar`](../src/data/estudiantes.ts#L94). Pantalla: [`confirmar`](../src/pages/AdminImportar.tsx#L117). | Código único por año (`UNIQUE (school_year_id, institutional_code)`, error [`23505`](../src/data/estudiantes.ts#L111)); grado del catálogo cerrado ([`students_grade_valido`](../supabase/migrations/20261103193756_cargar_oferta_2027.sql#L13)). |
-| 2 | **Administrar la oferta**: línea, eje, nombre, docente líder, grados, "por definir" | Pantalla [`AdminOferta`](../src/pages/AdminOferta.tsx#L17); reglas [`errorCambioOferta`](../src/lib/oferta.ts#L43) y [`estadoOferta`](../src/lib/oferta.ts#L31) (activo / por definir / inactivo); agregar centros con [`errorNuevaOferta`](../src/lib/oferta.ts#L142) y [`crear`](../src/data/oferta.ts#L183); docentes en [`AdminDocentes`](../src/pages/AdminDocentes.tsx#L25). | Trigger [`validate_offering_update`](../supabase/migrations/20261120181445_validaciones_oferta_y_centro_activo.sql#L23) (cupo no menor que asignados, activo exige docente); función [`crear_oferta`](../supabase/migrations/20261123150156_crear_oferta.sql#L11). |
+| 1 | **Importar estudiantes desde Excel** (apellidos, nombres, código, grado, grupo, jornada) | [`leerExcelEstudiantes`](../src/lib/excel.ts#L53) revisa cada fila: [`columnasFaltantes`](../src/lib/excel.ts#L77), [`Falta`](../src/lib/excel.ts#L96) de cada campo, [`normalizarGrado`](../src/lib/excel.ts#L98), [`motivoCodigoInvalido`](../src/lib/excel.ts#L106), [`Código repetido`](../src/lib/excel.ts#L108) y [`ya está cargado`](../src/lib/excel.ts#L110). Se guarda con [`importar`](../src/data/estudiantes.ts#L97). Pantalla: [`confirmar`](../src/pages/AdminImportar.tsx#L117). | Código único por año (`UNIQUE (school_year_id, institutional_code)`, error [`23505`](../src/data/estudiantes.ts#L114)); grado del catálogo cerrado ([`students_grade_valido`](../supabase/migrations/20261103193756_cargar_oferta_2027.sql#L13)). |
+| 2 | **Administrar la oferta**: línea, eje, nombre, docente líder, grados, "por definir" | Pantalla [`AdminOferta`](../src/pages/AdminOferta.tsx#L17); reglas [`errorCambioOferta`](../src/lib/oferta.ts#L43) y [`estadoOferta`](../src/lib/oferta.ts#L31) (activo / por definir / inactivo); agregar centros con [`errorNuevaOferta`](../src/lib/oferta.ts#L142) y [`crear`](../src/data/oferta.ts#L183); docentes en [`AdminDocentes`](../src/pages/AdminDocentes.tsx#L42). | Trigger [`validate_offering_update`](../supabase/migrations/20261120181445_validaciones_oferta_y_centro_activo.sql#L23) (cupo no menor que asignados, activo exige docente); función [`crear_oferta`](../supabase/migrations/20261123150156_crear_oferta.sql#L11). |
 | 3 | **El estudiante no ve al docente líder** (ni el cupo) | El estudiante solo recibe [`OfertaPublica`](../src/types.ts#L34) (id, línea, eje, nombre), leída con [`miOferta`](../src/data/inscripcion.ts#L62). | La función [`mi_oferta`](../supabase/migrations/20261110160552_politicas_rls.sql#L42) solo devuelve esas columnas; la tabla de la oferta es [`Solo coordinación`](../supabase/migrations/20261110160552_politicas_rls.sql#L73). |
 | 4 | **Elegir 3 centros en orden** | [`alternar`](../src/pages/SeleccionPreferencias.tsx#L106) (máximo 3, en el orden en que se tocan), [`mover`](../src/pages/SeleccionPreferencias.tsx#L110) (reordenar) y [`guardar`](../src/pages/SeleccionPreferencias.tsx#L119). | [`guardar_mis_preferencias`](../supabase/migrations/20261120150047_guardar_mis_preferencias.sql#L4): exactamente 3 (o menos si no hay), sin repetir, solo con la inscripción abierta, todo o nada. |
 | 5 | **Solo centros autorizados para su grado** | [`mi_oferta`](../supabase/migrations/20261110160552_politicas_rls.sql#L42) ya filtra por grado y centros activos. | Trigger [`validate_student_preference`](../supabase/migrations/20261103173548_validate_student_preferences.sql#L3): rechaza un centro inactivo, de otro año o no autorizado. |
@@ -243,10 +248,10 @@ la base de datos aplica aunque alguien intentara saltarse la app.
 
 | Paso | Qué pasa | Archivo y línea |
 |---|---|---|
-| 1 | Escribe su código y la contraseña de su tarjeta y pulsa **Ingresar**. | [`enviar`](../src/pages/Login.tsx#L17) → [`entrar`](../src/App.tsx#L70) |
-| 2 | El código se convierte en un identificador interno, por ejemplo `2027a015@estudiantes.invalid`. Si el código no es válido, ni siquiera se consulta a Supabase. | [`usuarioAIdentificador`](../src/lib/acceso.ts#L29) → [`codigoAIdentificador`](../supabase/functions/_shared/cuentas.ts#L49) |
-| 3 | Supabase Auth comprueba la contraseña. Si falla, el mensaje es siempre "Usuario o contraseña incorrectos." (no revela si el código existe). | [`signInWithPassword`](../src/data/autenticacion.ts#L56), [`MENSAJE_CREDENCIALES`](../src/lib/acceso.ts#L17) |
-| 4 | Se lee el rol **desde el servidor** (no del navegador) y se decide la pantalla. | [`getUser`](../src/data/autenticacion.ts#L36) → [`decidirPantalla`](../src/lib/acceso.ts#L41) |
+| 1 | Escribe su código y la contraseña de su tarjeta y pulsa **Ingresar**. | [`enviar`](../src/pages/Login.tsx#L17) → [`entrar`](../src/App.tsx#L71) |
+| 2 | El código se convierte en un identificador interno, por ejemplo `2027a015@estudiantes.invalid`. Si el código no es válido, ni siquiera se consulta a Supabase. | [`usuarioAIdentificador`](../src/lib/acceso.ts#L30) → [`codigoAIdentificador`](../supabase/functions/_shared/cuentas.ts#L49) |
+| 3 | Supabase Auth comprueba la contraseña. Si falla, el mensaje es siempre "Usuario o contraseña incorrectos." (no revela si el código existe). | [`signInWithPassword`](../src/data/autenticacion.ts#L56), [`MENSAJE_CREDENCIALES`](../src/lib/acceso.ts#L18) |
+| 4 | Se lee el rol **desde el servidor** (no del navegador) y se decide la pantalla. | [`getUser`](../src/data/autenticacion.ts#L36) → [`decidirPantalla`](../src/lib/acceso.ts#L42) |
 | 5 | La pantalla carga en paralelo su ficha, su oferta (solo su grado, sin docente ni cupo), sus preferencias y las fechas. | [`Promise.all`](../src/pages/SeleccionPreferencias.tsx#L36), [`miOferta`](../src/data/inscripcion.ts#L62) → [`mi_oferta`](../supabase/migrations/20261110160552_politicas_rls.sql#L42) |
 | 6 | Si es de preescolar, ve un aviso y no elige. | [`esPreescolar`](../src/pages/SeleccionPreferencias.tsx#L85) |
 | 7 | Toca los centros en orden y puede reordenarlos o quitarlos. | [`alternar`](../src/pages/SeleccionPreferencias.tsx#L106), [`mover`](../src/pages/SeleccionPreferencias.tsx#L110) |
@@ -261,7 +266,7 @@ la base de datos aplica aunque alguien intentara saltarse la app.
 |---|---|---|
 | 1 | En Estudiantes → Salones y cuentas, pulsa **Crear cuentas** de un salón (o a todos los que no tienen). | [`crearCuentas`](../src/pages/AdminImportar.tsx#L136) |
 | 2 | Los estudiantes se envían en lotes de 200, uno tras otro. Si un lote falla, se conservan las tarjetas ya creadas. | [`crearEnLotes`](../src/lib/creacionCuentas.ts#L33), [`TAMANO_LOTE`](../src/lib/creacionCuentas.ts#L11) |
-| 3 | El navegador llama a la Edge Function con la sesión de coordinación (nunca con la clave secreta). | [`functions.invoke`](../src/data/estudiantes.ts#L126) |
+| 3 | El navegador llama a la Edge Function con la sesión de coordinación (nunca con la clave secreta). | [`functions.invoke`](../src/data/estudiantes.ts#L129) |
 | 4 | Supabase rechaza la llamada si no hay una sesión válida (`verify_jwt`). | [`verify_jwt = true`](../supabase/config.toml#L431) |
 | 5 | La función comprueba **quién llama** antes de leer nada: debe ser coordinación con verificación en dos pasos. La decisión la toma la base con `es_coordinacion()`. | [`esCoordinacion`](../supabase/functions/crear-cuentas/index.ts#L68) → [`esCoordinacion`](../supabase/functions/_shared/coordinacion.ts#L33) |
 | 6 | Valida la lista de ids (enteros, sin repetir, máximo 200). | [`leerIds`](../supabase/functions/crear-cuentas/index.ts#L38) |
@@ -270,7 +275,7 @@ la base de datos aplica aunque alguien intentara saltarse la app.
 | 9 | Genera una contraseña aleatoria y crea el usuario con rol `estudiante` (el usuario no puede cambiar su rol). | [`generarContrasena`](../supabase/functions/crear-cuentas/index.ts#L114), [`createUser`](../supabase/functions/crear-cuentas/index.ts#L115), [`app_metadata`](../supabase/functions/crear-cuentas/index.ts#L119) |
 | 10 | Vincula la cuenta con el estudiante. Si no puede, borra la cuenta recién creada. | [`vinculo`](../supabase/functions/crear-cuentas/index.ts#L138), [`deleteUser`](../supabase/functions/crear-cuentas/index.ts#L145) |
 | 11 | Devuelve las contraseñas **una sola vez**. No se guardan en la base ni en el navegador. | [`responderJson`](../supabase/functions/crear-cuentas/index.ts#L165) |
-| 12 | La pantalla muestra las tarjetas para imprimir; avisa antes de cerrar porque las contraseñas no se pueden volver a ver. | [`armarTarjetas`](../src/lib/creacionCuentas.ts#L122), [`TarjetasCuentas`](../src/pages/TarjetasCuentas.tsx#L21), [`beforeunload`](../src/pages/TarjetasCuentas.tsx#L28) |
+| 12 | La pantalla muestra las tarjetas para imprimir; avisa antes de cerrar porque las contraseñas no se pueden volver a ver. | [`armarTarjetas`](../src/lib/creacionCuentas.ts#L122), [`TarjetasCuentas`](../src/pages/TarjetasCuentas.tsx#L23), [`beforeunload`](../src/pages/TarjetasCuentas.tsx#L31) |
 
 Restablecer una contraseña sigue el mismo esquema en
 [`restablecer-contrasena`](../supabase/functions/restablecer-contrasena/index.ts#L10), que además se niega a cambiar
@@ -303,6 +308,26 @@ la contraseña de una cuenta que no sea de estudiante ([`rol`](../supabase/funct
 | 5 | El navegador descarga el archivo, por ejemplo `reporte_por_grupo_2027-01-20_BORRADOR.xlsx`. | [`descargarReporte`](../src/lib/excelReportes.ts#L97) → [`descargarArchivo`](../src/lib/descarga.ts#L5) |
 
 Todo se hace en el navegador: el reporte no pasa por ningún servidor adicional.
+
+### 4.5 Un docente recibe su cuenta y consulta sus centros
+
+Esta función no estaba en la carta; se agregó en la semana 5 para que cada docente líder vea sus estudiantes.
+
+| Paso | Qué pasa | Archivo y línea |
+|---|---|---|
+| 1 | En Docentes, coordinación escribe el correo institucional del docente (editar) y pulsa **Crear cuenta**. Solo se puede si está activo, tiene correo y no tiene cuenta. | [`pedirCrearCuenta`](../src/pages/AdminDocentes.tsx#L129) → [`errorCrearCuenta`](../src/lib/docentes.ts#L93) |
+| 2 | El navegador llama a la Edge Function con la sesión de coordinación. | [`operarCuenta`](../src/pages/AdminDocentes.tsx#L137) → [`cuentaDocente`](../src/data/docentes.ts#L58) |
+| 3 | La función comprueba que quien llama es coordinación con aal2, valida el pedido y vuelve a revisar al docente. | [`esCoordinacion`](../supabase/functions/cuentas-docentes/index.ts#L40), [`leerPedido`](../supabase/functions/cuentas-docentes/index.ts#L24), [`is_active`](../supabase/functions/cuentas-docentes/index.ts#L66) |
+| 4 | Crea el usuario con el correo del docente, una contraseña aleatoria y el rol `docente`, y lo une al docente. Si no puede unirlo, borra la cuenta recién creada. | [`createUser`](../supabase/functions/cuentas-docentes/index.ts#L71), [`rol: 'docente'`](../supabase/functions/cuentas-docentes/index.ts#L75), [`auth_user_id`](../supabase/functions/cuentas-docentes/index.ts#L92) |
+| 5 | La pantalla muestra una tarjeta con el correo y la contraseña, una sola vez. | [`tarjetaDocente`](../src/pages/AdminDocentes.tsx#L35), [`TarjetasCuentas`](../src/pages/TarjetasCuentas.tsx#L23) |
+| 6 | El docente entra con su correo y su contraseña, sin segundo paso; el rol lo lleva a su pantalla. | [`e.rol === 'docente'`](../src/lib/acceso.ts#L45) → [`case 'docente'`](../src/App.tsx#L95) |
+| 7 | La pantalla pide tres funciones de la base que lo identifican por su sesión: quién es, sus centros y sus estudiantes. | [`cargarMisCentros`](../src/data/misCentros.ts#L31) → [`mi_docente_id`](../supabase/migrations/20261130172419_cuentas_docentes.sql#L23), [`mis_centros_docente`](../supabase/migrations/20261130172419_cuentas_docentes.sql#L31), [`mis_estudiantes_docente`](../supabase/migrations/20261130172419_cuentas_docentes.sql#L61) |
+| 8 | Los estudiantes llegan **solo si la propuesta más reciente del año está aprobada**; antes, ve el aviso «La asignación todavía no está aprobada». | [`= 'approved'`](../supabase/migrations/20261130172419_cuentas_docentes.sql#L78), [`AVISO_ESTADO`](../src/lib/misCentros.ts#L44) |
+| 9 | Cada centro se abre al tocarlo; la lista se ordena por salón y apellidos y se descarga en Excel. | [`TarjetaCentro`](../src/pages/MisCentros.tsx#L79), [`agruparPorCentro`](../src/lib/misCentros.ts#L59), [`libroDocente`](../src/lib/misCentros.ts#L77) |
+
+Restablecer la contraseña o quitar la cuenta usa la misma función, que se niega a tocar una cuenta que no tenga el rol
+docente ([`rol !== 'docente'`](../supabase/functions/cuentas-docentes/index.ts#L117)). Al quitarla, el docente se conserva pero ya no puede entrar
+([`deleteUser`](../supabase/functions/cuentas-docentes/index.ts#L135)).
 
 ---
 
@@ -416,7 +441,7 @@ Si un salón de preescolar no tiene centro elegido, sus estudiantes quedan pendi
 |---|---|
 | `school_years` | Años escolares. Exactamente uno está activo. Guarda las fechas de apertura y cierre de la inscripción. |
 | `students` | Estudiantes del año: código, apellidos, nombres, grado, grupo, jornada, si está activo y su cuenta (`auth_user_id`). |
-| `teachers` | Docentes líderes (solo nombre y si está activo; no se guarda su correo). |
+| `teachers` | Docentes líderes: nombre, correo institucional (opcional, único), si está activo y su cuenta (`auth_user_id`). |
 | `interest_centers` | El catálogo de centros: nombre, línea de formación y eje. |
 | `center_offerings` | La **oferta** de un año: centro + docente + cupo + activo. Un centro puede tener varias ofertas con docentes distintos. |
 | `offering_grades` | Qué grados puede atender cada oferta. |
@@ -482,6 +507,13 @@ erDiagram
     text origin
     smallint preference_rank
   }
+  teachers {
+    bigint id PK
+    text full_name
+    text email
+    bool is_active
+    uuid auth_user_id
+  }
   assignment_runs {
     bigint id PK
     bigint seed
@@ -528,11 +560,15 @@ persona puede ver) y nadie puede llamarlas directamente
 | [`aprobar_propuesta`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L94) | Coordinación | Aprueba solo la propuesta más reciente en borrador. |
 | [`reabrir_propuesta`](../supabase/migrations/20261120172322_funciones_propuesta_asignacion.sql#L111) | Coordinación | Devuelve a borrador una aprobada, con motivo. |
 | [`crear_oferta`](../supabase/migrations/20261123150156_crear_oferta.sql#L11) | Coordinación | Agrega un centro: reutiliza el centro con el mismo nombre (sin importar tildes ni mayúsculas) o lo crea; valida textos, grados, cupo, docente activo y repetidos. |
+| [`mis_centros_docente`](../supabase/migrations/20261130172419_cuentas_docentes.sql#L31) | Docente | Sus ofertas del año activo, con el estado de la propuesta (sin propuesta, borrador o aprobada). |
+| [`mis_estudiantes_docente`](../supabase/migrations/20261130172419_cuentas_docentes.sql#L61) | Docente | Los estudiantes asignados a sus ofertas (apellidos, nombres, grado, grupo, jornada), solo con la propuesta aprobada. |
 | [`cuentas_coordinacion`](../supabase/migrations/20261122182236_cuentas_coordinacion.sql#L1) | Coordinación | Id y correo de las cuentas de coordinación (para mostrar quién hizo cada cambio). |
-| [`es_coordinacion`](../supabase/migrations/20261110160552_politicas_rls.sql#L6), [`es_estudiante`](../supabase/migrations/20261110160552_politicas_rls.sql#L12), [`mi_estudiante_id`](../supabase/migrations/20261110160552_politicas_rls.sql#L17), [`puedo_inscribirme`](../supabase/migrations/20261110160552_politicas_rls.sql#L23) | Uso interno | Ayudas de las políticas: rol, nivel de verificación, ficha propia y si la inscripción está abierta. |
+| [`es_coordinacion`](../supabase/migrations/20261110160552_politicas_rls.sql#L6), [`es_estudiante`](../supabase/migrations/20261110160552_politicas_rls.sql#L12), [`mi_estudiante_id`](../supabase/migrations/20261110160552_politicas_rls.sql#L17), [`puedo_inscribirme`](../supabase/migrations/20261110160552_politicas_rls.sql#L23), [`es_docente`](../supabase/migrations/20261130172419_cuentas_docentes.sql#L17), [`mi_docente_id`](../supabase/migrations/20261130172419_cuentas_docentes.sql#L23) | Uso interno | Ayudas de las políticas: rol, nivel de verificación, ficha propia, docente propio y si la inscripción está abierta. |
 
 Todas las funciones de coordinación son `security invoker` (se ejecutan con los permisos de quien llama, así que las
 políticas RLS también aplican) y empiezan comprobando `es_coordinacion()`. Ninguna se puede llamar sin sesión.
+Las del estudiante y del docente (`mi_oferta`, `mis_centros_docente`, `mis_estudiantes_docente`) son `security definer`:
+leen tablas que esa persona no puede ver, pero solo devuelven sus propios datos.
 
 `es_coordinacion()` exige **dos cosas** del token de la sesión
 ([`politicas_rls.sql`](../supabase/migrations/20261110160552_politicas_rls.sql#L6), fragmento):
@@ -563,6 +599,10 @@ RLS está activo en las 11 tablas. Sin sesión no se puede leer ni escribir nada
 Coordinación con sesión pero **sin** la verificación en dos pasos (aal1) no ve nada de lo anterior: todas las
 políticas de coordinación usan `es_coordinacion()`, que exige aal2.
 
+El **docente** no puede leer ninguna tabla directamente (para RLS es como un estudiante sin fila propia). Todo lo que
+ve le llega por `mis_centros_docente()` y `mis_estudiantes_docente()` (sección 6.4), sin el código ni las preferencias
+de los estudiantes.
+
 ### 6.6 Lo que no está en el repositorio
 
 Las 9 tablas del esquema base y dos funciones antiguas (`validate_assignment_grade` y
@@ -582,10 +622,10 @@ además del código.
   [`codigoAIdentificador`](../supabase/functions/_shared/cuentas.ts#L49)). Ese dominio está reservado por un estándar
   de internet (RFC 2606): nunca puede ser un correo real, así que no se envían correos ni se pide el correo de
   menores.
-- Coordinación entra con su correo (se distingue porque tiene "@": [`usuarioAIdentificador`](../src/lib/acceso.ts#L29)).
+- Docentes y coordinación entran con su correo (se distingue porque tiene "@": [`usuarioAIdentificador`](../src/lib/acceso.ts#L30)).
 - El mensaje de error es siempre el mismo, para no revelar qué códigos existen:
-  [`MENSAJE_CREDENCIALES`](../src/lib/acceso.ts#L17).
-- No hay registro público: las cuentas de estudiantes las crea coordinación (sección 4.2).
+  [`MENSAJE_CREDENCIALES`](../src/lib/acceso.ts#L18).
+- No hay registro público: las cuentas de estudiantes y de docentes las crea coordinación (secciones 4.2 y 4.5).
 - La sesión se guarda en `sessionStorage`: se cierra al cerrar la pestaña, útil en computadores compartidos
   ([`storage`](../src/lib/supabase.ts#L22)).
 
@@ -595,10 +635,11 @@ además del código.
 - La primera vez se activa con un código QR ([`prepararActivacion`](../src/data/autenticacion.ts#L105),
   [`mfa.enroll`](../src/data/autenticacion.ts#L115)); después se verifica cada vez
   ([`verificarCodigo`](../src/data/autenticacion.ts#L88), [`challengeAndVerify`](../src/data/autenticacion.ts#L80)).
-- Qué pantalla se muestra según el nivel: [`decidirPantalla`](../src/lib/acceso.ts#L41) (fragmento):
+- Qué pantalla se muestra según el nivel: [`decidirPantalla`](../src/lib/acceso.ts#L42) (fragmento):
 
 ```ts
 if (e.rol === 'estudiante') return 'estudiante';
+if (e.rol === 'docente') return 'docente';
 if (e.rol !== 'coordinacion') return 'sin-permisos';
 if (e.aalActual === 'aal2') return 'coordinacion';
 // aal1: si ya tiene un factor verificado, Supabase indica que puede subir a aal2.
@@ -640,7 +681,7 @@ Las Edge Functions solo responden a los sitios autorizados en el secreto `ORIGEN
 [`encabezadosCors`](../supabase/functions/_shared/cors.ts#L14)): el sitio publicado y el computador de desarrollo.
 Las vistas previas de Cloudflare quedan fuera a propósito.
 
-### 7.7 Contraseñas de los estudiantes
+### 7.7 Contraseñas de estudiantes y docentes
 
 - 10 caracteres de un alfabeto sin caracteres confusos (sin 0/O/o ni 1/l/I):
   [`ALFABETO_CONTRASENA`](../supabase/functions/_shared/cuentas.ts#L13).
@@ -648,12 +689,15 @@ Las vistas previas de Cloudflare quedan fuera a propósito.
   letras que otras): [`contrasenaUniforme`](../supabase/functions/_shared/cuentas.ts#L84),
   [`limite`](../supabase/functions/_shared/cuentas.ts#L86).
 - Siempre tienen minúscula, mayúscula y dígito: [`cumpleRequisitos`](../supabase/functions/_shared/cuentas.ts#L59).
-- Se entregan **una sola vez** en las tarjetas y no se guardan en la base ni en el navegador.
+- Se entregan **una sola vez** en las tarjetas y no se guardan en la base ni en el navegador. Las de los docentes usan
+  el mismo generador.
 
 ### 7.8 Datos de menores (Ley 1581 de 2012)
 
 - Solo se guardan los datos que pide la carta (código, nombres, grado, grupo, jornada). No se pide el correo de los
-  estudiantes ni el de los docentes.
+  estudiantes. Del docente se pide su correo institucional solo para crear su cuenta.
+- El docente ve únicamente los estudiantes de sus centros, con la asignación aprobada, sin su código ni sus
+  preferencias.
 - El estudiante no ve su asignación, ni al docente, ni el cupo (secciones 6.4 y 6.5).
 - Los reportes recuerdan que contienen datos de menores ([`Ley 1581`](../src/pages/asignacion/Reportes.tsx#L83)).
 - Las pruebas usan solo datos ficticios.
@@ -664,7 +708,7 @@ Las vistas previas de Cloudflare quedan fuera a propósito.
 
 ### 8.1 Qué se prueba
 
-209 pruebas automáticas, todas pasan. Prueban las **reglas puras** (no necesitan internet ni Supabase):
+226 pruebas automáticas, todas pasan. Prueban las **reglas puras** (no necesitan internet ni Supabase):
 
 | Archivo | Pruebas | Qué cubre |
 |---|---|---|
@@ -675,18 +719,19 @@ Las vistas previas de Cloudflare quedan fuera a propósito.
 | [`reportes.test.ts`](../src/lib/reportes.test.ts) | 18 | Contenido de los 4 reportes, títulos, BORRADOR y nombres de archivo. |
 | [`excelReportes.test.ts`](../src/lib/excelReportes.test.ts) | 5 | El archivo Excel generado (anchos, altos, hojas). |
 | [`inscripcion.test.ts`](../src/lib/inscripcion.test.ts) | 28 | Inscripción abierta/cerrada, hora de Colombia, validación de fechas, mensajes de error. |
-| [`acceso.test.ts`](../src/lib/acceso.test.ts) | 25 | Código → identificador, pantalla según rol y nivel, mensajes de inicio de sesión. |
+| [`acceso.test.ts`](../src/lib/acceso.test.ts) | 29 | Código o correo → identificador, pantalla según rol (también docente) y nivel, mensajes de inicio de sesión. |
 | [`cuentas.test.ts`](../supabase/functions/_shared/cuentas.test.ts) | 27 | Generador de contraseñas (requisitos, alfabeto, sin sesgo) y códigos válidos. |
 | [`creacionCuentas.test.ts`](../src/lib/creacionCuentas.test.ts) | 19 | Lotes de 200, resumen de resultados, tarjetas. |
 | [`oferta.test.ts`](../src/lib/oferta.test.ts) | 20 | Editar y agregar centros. |
-| [`docentes.test.ts`](../src/lib/docentes.test.ts) | 11 | Nombres sin repetir, desactivar y eliminar. |
+| [`docentes.test.ts`](../src/lib/docentes.test.ts) | 18 | Nombres y correos sin repetir, crear cuenta, desactivar y eliminar. |
+| [`misCentros.test.ts`](../src/lib/misCentros.test.ts) | 6 | Pantalla del docente: agrupar y ordenar sus estudiantes, Excel y avisos. |
 | [`inscritos.test.ts`](../src/lib/inscritos.test.ts) | 4 | Centros que eligió cada estudiante y su centro asignado. |
 | [`paginacion.test.ts`](../src/lib/paginacion.test.ts) | 4 | Paginación de tablas. |
 
 ### 8.2 Cómo ejecutarlas
 
 ```bash
-npm test          # las 209 pruebas (Vitest)
+npm test          # las 226 pruebas (Vitest)
 npx tsc -b        # revisa los tipos de TypeScript
 npm run lint      # revisa el estilo del código (oxlint)
 ```
@@ -732,7 +777,7 @@ npm run simulacion               # simulación 2027 con estudiantes ficticios
    agrega allí la clave secreta.
 
 Las Edge Functions se publican aparte, con la herramienta de Supabase
-(`npx supabase functions deploy crear-cuentas` y `restablecer-contrasena`).
+(`npx supabase functions deploy crear-cuentas`, `restablecer-contrasena` y `cuentas-docentes`).
 
 ### 9.4 Lo que nunca se hace
 
@@ -750,7 +795,7 @@ Las Edge Functions se publican aparte, con la herramienta de Supabase
 | **aal1 / aal2** | Nivel de seguridad de una sesión. aal1 = solo contraseña; aal2 = contraseña + código de la app autenticadora. Coordinación necesita aal2. |
 | **Clave publicable / secreta** | La publicable puede ir en el navegador porque no da acceso sin sesión. La secreta salta las políticas y solo vive en el servidor. |
 | **CORS** | Regla del navegador que decide qué sitios pueden llamar a un servidor. Las Edge Functions solo aceptan los sitios autorizados. |
-| **Edge Function** | Pequeño programa que corre en el servidor de Supabase. Aquí: crear cuentas y restablecer contraseñas. |
+| **Edge Function** | Pequeño programa que corre en el servidor de Supabase. Aquí: crear, restablecer y quitar cuentas de estudiantes y docentes. |
 | **Fisher–Yates** | Forma estándar de barajar una lista de modo que todos los órdenes sean igual de probables. |
 | **JWT (token)** | Credencial firmada que el navegador envía en cada pedido. Dice quién es la persona, su rol y su nivel (aal). |
 | **Mayor residuo** | Método para repartir cupos en proporción: cada grupo recibe la parte entera y los cupos que sobran van a los grupos con mayor sobrante. |
