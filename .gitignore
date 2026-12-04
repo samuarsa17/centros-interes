@@ -30,3 +30,6 @@ dist-ssr
 
 # Caché de Vitest
 .vitest/
+
+# Notas de trabajo locales (no se suben al repositorio)
+CLAUDE.md
