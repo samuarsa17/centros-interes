@@ -190,6 +190,7 @@ crearon en Supabase antes de usar migraciones, por eso no están aquí (ver [6.6
 | [`…182236_cuentas_coordinacion`](../supabase/migrations/20261122182236_cuentas_coordinacion.sql#L1) | Correos de coordinación para mostrar quién hizo cada cambio. |
 | [`…150156_crear_oferta`](../supabase/migrations/20261123150156_crear_oferta.sql#L11) | Agregar un centro "todo o nada". |
 | [`…172419_cuentas_docentes`](../supabase/migrations/20261130172419_cuentas_docentes.sql#L8) | Cuentas de docentes: vínculo docente↔cuenta, correo único y las funciones de solo lectura del docente. |
+| [`…163338_indice_unico_nombre_docente`](../supabase/migrations/20261211163338_indice_unico_nombre_docente.sql#L3) | Dos docentes no pueden tener el mismo nombre (sin importar mayúsculas ni espacios de más). |
 
 ### 2.6 `supabase/functions`: las Edge Functions
 
@@ -530,6 +531,9 @@ Reglas importantes de las tablas:
 - Una asignación "asignada" siempre tiene centro, y una "pendiente" nunca lo tiene.
 - Solo puede haber **una** propuesta aprobada por año
   ([`assignment_runs_una_aprobada`](../supabase/migrations/20261110144533_complementos_auth_y_corridas.sql#L29)).
+- Dos docentes no pueden tener el mismo nombre, sin importar mayúsculas ni espacios de más
+  ([`teachers_nombre_unico`](../supabase/migrations/20261211163338_indice_unico_nombre_docente.sql#L3)); las tildes las
+  revisa la aplicación ([`claveDocente`](../src/lib/docentes.ts#L32)). Tampoco se repite el correo de un docente.
 
 ### 6.3 Triggers (reglas automáticas)
 
