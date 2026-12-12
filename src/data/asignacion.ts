@@ -1,5 +1,5 @@
 // Capa de datos de la ASIGNACIÓN (pantalla "Asignación" y sus reportes). Solo coordinación.
-// - Modo real: Supabase. Lee del año activo y escribe SOLO con las funciones de la base de datos
+// Lee del año activo y escribe SOLO con las funciones de la base de datos
 //   guardar_propuesta, ajustar_asignacion, aprobar_propuesta y reabrir_propuesta (exigen aal2).
 //   El historial de la propuesta (assignment_run_events) lo escribe un trigger: la app SOLO lo lee.
 // Las pantallas nunca importan Supabase: usan `asignacion`.

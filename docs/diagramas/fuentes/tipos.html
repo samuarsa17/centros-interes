@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Diagrama de clases — tipos principales</title>
+<link rel="stylesheet" href="uml.css"><script src="uml.js"></script>
+<style>
+  .rejilla { display: grid; grid-template-columns: repeat(6, 300px); column-gap: 56px; row-gap: 56px; align-items: start; justify-items: center; }
+  .rejilla > .caja { width: 100%; }
+  .rejilla > .caja.enum { width: 86%; }
+</style></head>
+<body><div id="lienzo">
+<h1>Diagrama de clases — tipos principales (src/types.ts y src/lib)</h1>
+<p class="subtitulo">Son interfaces de TypeScript (solo datos, sin métodos). Los campos van en español; la capa de datos los traduce a las columnas en inglés de la base de datos.</p>
+<div class="rejilla">
+  <div class="caja enum" style="grid-row:1;grid-column:1"><div class="cab"><span class="estereotipo">«enumeración»</span><b>CodigoGrado</b></div><div class="sec">PREJARDIN · JARDIN · TRANSICION<br>'1' · '2' · … · '11'</div></div>
+  <div class="caja enum" style="grid-row:1;grid-column:2"><div class="cab"><span class="estereotipo">«enumeración»</span><b>Jornada</b></div><div class="sec">MAÑANA · TARDE · ÚNICA</div></div>
+  <div class="caja enum" style="grid-row:1;grid-column:3"><div class="cab"><span class="estereotipo">«enumeración»</span><b>EstadoOferta</b></div><div class="sec">activo · por_definir · inactivo</div></div>
+  <div class="caja enum" style="grid-row:1;grid-column:4"><div class="cab"><span class="estereotipo">«enumeración»</span><b>OrigenAsignacion</b></div><div class="sec">algoritmo · preescolar · manual</div></div>
+  <div class="caja enum" style="grid-row:1;grid-column:5"><div class="cab"><span class="estereotipo">«enumeración»</span><b>EstadoPropuesta</b></div><div class="sec">borrador · aprobada</div></div>
+  <div class="caja enum" style="grid-row:1;grid-column:6"><div class="cab"><span class="estereotipo">«enumeración»</span><b>TipoEventoPropuesta</b></div><div class="sec">generada · aprobada · reabierta</div></div>
+
+  <div class="caja" id="salon" style="grid-row:2;grid-column:1"><div class="cab"><b>Salon</b></div><div class="sec">+ grado: CodigoGrado<br>+ grupo: string<br>+ jornada: Jornada</div></div>
+  <div class="caja" id="est" style="grid-row:2;grid-column:2"><div class="cab"><b>Estudiante</b><br><small>≈ tabla students</small></div><div class="sec">+ codigo: string<br>+ apellidos: string<br>+ nombres: string<br>+ grado: CodigoGrado<br>+ grupo: string<br>+ jornada: Jornada</div></div>
+  <div class="caja" id="estreg" style="grid-row:2;grid-column:3"><div class="cab"><b>EstudianteRegistrado</b></div><div class="sec">+ id: number<br>+ activo: boolean<br>+ conCuenta: boolean</div></div>
+  <div class="caja" id="ofe" style="grid-row:2;grid-column:4"><div class="cab"><b>Oferta</b><br><small>≈ center_offerings + interest_centers + teachers</small></div><div class="sec">+ id: number<br>+ lineaFormacion: string<br>+ eje: string<br>+ nombre: string<br>+ docente: string | null<br>+ grados: CodigoGrado[]<br>+ cupo: number<br>+ estado: EstadoOferta</div></div>
+  <div class="caja" id="doc" style="grid-row:2;grid-column:6"><div class="cab"><span class="estereotipo">lib/docentes.ts</span><b>Docente</b><br><small>≈ tabla teachers</small></div><div class="sec">+ id: number<br>+ nombre: string<br>+ activo: boolean<br>+ correo: string | null<br>+ conCuenta: boolean<br>+ centros: CentroDirigido[]</div></div>
+
+  <div class="caja" id="agrupo" style="grid-row:3;grid-column:1"><div class="cab"><b>AsignacionGrupo</b><br><small>centro de un salón de preescolar</small></div><div class="sec">+ ofertaId: number | null<br>+ estudiantes: number</div></div>
+  <div class="caja" id="dofe" style="grid-row:3;grid-column:4"><div class="cab"><span class="estereotipo">data/oferta.ts</span><b>DatosOferta</b></div><div class="sec">+ oferta: Oferta[]<br>+ docentes: DocenteParaElegir[]<br>+ docenteDe: Record&lt;number, number | null&gt;<br>+ propuestaAprobada: boolean<br>+ conteos: Record&lt;number, {asignados,<br>&nbsp;&nbsp;preferencias}&gt;</div></div>
+  <div class="caja" id="opub" style="grid-row:3;grid-column:5"><div class="cab"><span class="estereotipo">«Pick&lt;Oferta&gt;»</span><b>OfertaPublica</b><br><small>lo único que ve el estudiante</small></div><div class="sec">+ id: number<br>+ lineaFormacion: string<br>+ eje: string<br>+ nombre: string</div></div>
+  <div class="caja" id="rcta" style="grid-row:3;grid-column:6"><div class="cab"><b>ResultadoCuenta</b><br><small>respuesta de crear-cuentas</small></div><div class="sec">+ id: number<br>+ codigo, apellidos, nombres,<br>&nbsp;&nbsp;grupo: string | null<br>+ resultado: creada | omitida | error<br>+ contrasena?: string<br>+ error?: string</div></div>
+
+  <div class="caja" id="dasi" style="grid-row:4;grid-column:2"><div class="cab"><b>DatosAsignacion</b><br><small>todo lo que usa la pantalla Asignación</small></div><div class="sec">+ estudiantes: Estudiante[]<br>+ oferta: Oferta[]<br>+ preferencias: Record&lt;string, Preferencias&gt;<br>+ salones: AsignacionGrupo[]<br>+ propuesta: Propuesta | null<br>+ historial: CambioHistorial[]<br>+ eventos: EventoPropuesta[]</div></div>
+  <div class="caja" id="prop" style="grid-row:4;grid-column:3"><div class="cab"><b>Propuesta</b><br><small>≈ assignment_runs</small></div><div class="sec">+ estado: EstadoPropuesta<br>+ semilla: number<br>+ proporcionalPorGrupo: boolean<br>+ generadaEn, generadaPor: string<br>+ aprobadaEn, aprobadaPor: string | null<br>+ asignaciones: AsignacionPropuesta[]<br>+ advertencias: string[]<br>+ sorteos: RegistroSorteo[]</div></div>
+  <div class="caja" id="aprop" style="grid-row:4;grid-column:4"><div class="cab"><b>AsignacionPropuesta</b><br><small>≈ assignments</small></div><div class="sec">+ codigo: string<br>+ ofertaId: number | null (null = pendiente)<br>+ origen: OrigenAsignacion | null<br>+ ronda: 1 | 2 | 3 | null<br>+ motivoPendiente: MotivoPendiente | null</div></div>
+  <div class="caja" id="insc" style="grid-row:4;grid-column:5"><div class="cab"><span class="estereotipo">lib/inscritos.ts</span><b>Inscrito</b></div><div class="sec">+ opciones: string[]<br>+ asignacion: {centro: string | null,<br>&nbsp;&nbsp;estado: EstadoPropuesta} | null</div></div>
+  <div class="caja" id="fech" style="grid-row:4;grid-column:6"><div class="cab"><span class="estereotipo">lib/inscripcion.ts</span><b>FechasInscripcion</b><br><small>≈ school_years (fechas)</small></div><div class="sec">+ abre: string | null<br>+ cierra: string | null</div></div>
+
+  <div class="caja" id="camb" style="grid-row:5;grid-column:1"><div class="cab"><b>CambioHistorial</b><br><small>≈ assignment_history</small></div><div class="sec">+ id: number<br>+ fecha: string<br>+ usuario: string<br>+ tipo: TipoCambio<br>+ codigo: string | null<br>+ ofertaAnteriorId, ofertaNuevaId<br>&nbsp;&nbsp;: number | null<br>+ motivo, detalle: string | null</div></div>
+  <div class="caja" id="evt" style="grid-row:5;grid-column:3"><div class="cab"><b>EventoPropuesta</b><br><small>≈ assignment_run_events</small></div><div class="sec">+ id: number<br>+ corrida: number | null<br>+ evento: TipoEventoPropuesta<br>+ motivo, detalle: string | null<br>+ usuario: string<br>+ fecha: string</div></div>
+  <div class="nota leyenda" style="grid-row:5;grid-column:5 / span 2;align-self:center">
+    <b>Cómo leerlo</b><br>
+    <svg width="46" height="12"><line x1="0" y1="6" x2="34" y2="6" stroke="#333"/><path d="M34,1 L44,6 L34,11 Z" fill="#fff" stroke="#333"/></svg>extiende (hereda todos los campos)<br>
+    <svg width="46" height="12"><path d="M1,6 L8,2 L15,6 L8,10 Z" fill="#333"/><line x1="15" y1="6" x2="44" y2="6" stroke="#333"/></svg>contiene una lista de (composición)<br>
+    <svg width="46" height="12"><line x1="0" y1="6" x2="42" y2="6" stroke="#333"/><path d="M34,1 L44,6 L34,11" fill="none" stroke="#333"/></svg>tiene / referencia<br>
+    <svg width="46" height="12"><line x1="0" y1="6" x2="42" y2="6" stroke="#333" stroke-dasharray="6 4"/><path d="M34,1 L44,6 L34,11" fill="none" stroke="#333"/></svg>se deriva de (Pick: copia solo algunos campos)<br>
+    Preferencias = number[] (ids de oferta en orden; la posición 0 es la 1.ª opción).
+  </div>
+</div>
+</div>
+<script>
+dibujar([
+  { de: 'estreg', a: 'est', tipo: 'hereda' },
+  { de: 'agrupo', a: 'salon', tipo: 'hereda' },
+  { de: 'opub', a: 'ofe', tipo: 'usa', texto: '«Pick»', textoDx: 8 },
+  { de: 'dofe', a: 'ofe', tipo: 'compone', texto: '0..*', textoDx: 8, textoDy: 4 },
+  { de: 'prop', a: 'aprop', tipo: 'compone', texto: '1..*', textoDx: -10, textoDy: -6 },
+  { de: 'dasi', a: 'est', tipo: 'compone', texto: '0..*', textoDx: 8 },
+  { de: 'dasi', a: 'ofe', tipo: 'compone', texto: '0..*', textoDx: 8 },
+  { de: 'dasi', a: 'agrupo', tipo: 'compone', texto: '0..*', textoDx: -30 },
+  { de: 'dasi', a: 'prop', tipo: 'asocia', texto: '0..1', textoDx: -10, textoDy: -6 },
+  { de: 'dasi', a: 'camb', tipo: 'compone', texto: '0..*', textoDx: -30 },
+  { de: 'dasi', a: 'evt', tipo: 'compone', texto: '0..*', textoDx: 8 },
+]);
+</script>
+</body></html>

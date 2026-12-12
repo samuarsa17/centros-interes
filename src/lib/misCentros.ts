@@ -48,7 +48,7 @@ export const AVISO_ESTADO: Record<EstadoPropuestaDocente, string | null> = {
 };
 
 /** Por salón (grado, grupo, jornada) y luego por apellidos y nombres, en español. */
-export function compararEstudiantes(a: EstudianteDelCentro, b: EstudianteDelCentro): number {
+function compararEstudiantes(a: EstudianteDelCentro, b: EstudianteDelCentro): number {
   const opciones = { sensitivity: 'base' } as const;
   return compararSalones(a, b)
     || a.apellidos.localeCompare(b.apellidos, 'es', opciones)

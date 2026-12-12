@@ -5,7 +5,7 @@
 // quien dirige un centro activo. Solo usa la capa de datos `docentes`. Los estudiantes nunca ven a los docentes.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { docentes, type CuentaDocente, type Docente } from '../data/docentes';
+import { docentes, type CuentaDocente, type Docente, type RepositorioDocentes } from '../data/docentes';
 import {
   errorCorreoDocente, errorCrearCuenta, errorDesactivar, errorEliminar, errorNombreDocente, filtrarDocentes,
   type FiltroEstadoDocente,
@@ -39,7 +39,7 @@ function tarjetaDocente(c: CuentaDocente): Tarjeta {
   };
 }
 
-export function AdminDocentes() {
+export function AdminDocentes({ fuente = docentes }: { fuente?: RepositorioDocentes }) {
   const [lista, setLista] = useState<Docente[] | null>(null);
   const [errorCarga, setErrorCarga] = useState('');
   const [texto, setTexto] = useState('');
@@ -57,20 +57,20 @@ export function AdminDocentes() {
 
   const recargar = useCallback(async () => {
     try {
-      setLista(await docentes.listar());
+      setLista(await fuente.listar());
       setErrorCarga('');
     } catch (e) {
       setErrorCarga((e as Error).message);
     }
-  }, []);
+  }, [fuente]);
 
   useEffect(() => {
     let vigente = true;
-    docentes.listar()
+    fuente.listar()
       .then((l) => { if (vigente) setLista(l); })
       .catch((e: Error) => { if (vigente) setErrorCarga(e.message); });
     return () => { vigente = false; };
-  }, []);
+  }, [fuente]);
 
   const todos = useMemo(() => lista ?? [], [lista]);
   const filtrados = useMemo(() => filtrarDocentes(todos, texto, estado), [todos, texto, estado]);
@@ -85,7 +85,7 @@ export function AdminDocentes() {
     setOcupado(true);
     let resultado: Aviso;
     try {
-      await docentes.cambiarEstado(d.id, activo);
+      await fuente.cambiarEstado(d.id, activo);
       resultado = { tipo: 'exito', texto: `${d.nombre} quedó ${activo ? 'activo' : 'inactivo'}.` };
     } catch (e) {
       resultado = { tipo: 'error', texto: (e as Error).message };
@@ -116,7 +116,7 @@ export function AdminDocentes() {
     setOcupado(true);
     let resultado: Aviso;
     try {
-      await docentes.eliminar(d.id);
+      await fuente.eliminar(d.id);
       resultado = { tipo: 'exito', texto: `Se eliminó a ${d.nombre}.` };
     } catch (e) {
       resultado = { tipo: 'error', texto: (e as Error).message };
@@ -141,10 +141,10 @@ export function AdminDocentes() {
     let resultado: Aviso | null = null;
     try {
       if (accion === 'quitar') {
-        await docentes.quitarCuenta(d.id);
+        await fuente.quitarCuenta(d.id);
         resultado = { tipo: 'exito', texto: `Se quitó la cuenta de ${d.nombre}. Ya no puede entrar a la app.` };
       } else {
-        const cuenta = accion === 'crear' ? await docentes.crearCuenta(d.id) : await docentes.restablecerContrasena(d.id);
+        const cuenta = accion === 'crear' ? await fuente.crearCuenta(d.id) : await fuente.restablecerContrasena(d.id);
         setTarjeta({
           titulo: accion === 'crear' ? `Cuenta creada · ${d.nombre}` : `Contraseña nueva de ${d.nombre}`,
           tarjeta: tarjetaDocente(cuenta),
@@ -161,8 +161,8 @@ export function AdminDocentes() {
   async function guardarDocente(nombre: string, correo: string) {
     if (!ventana || (ventana.modo !== 'agregar' && ventana.modo !== 'editar')) return;
     const guardado = ventana.modo === 'agregar'
-      ? await docentes.crear(nombre, correo)
-      : await docentes.editar(ventana.docente.id, nombre, correo);
+      ? await fuente.crear(nombre, correo)
+      : await fuente.editar(ventana.docente.id, nombre, correo);
     await recargar();
     setVentana(null);
     setAviso({ tipo: 'exito', texto: ventana.modo === 'agregar' ? `Se agregó a ${guardado}.` : `Se guardaron los cambios de ${guardado}.` });

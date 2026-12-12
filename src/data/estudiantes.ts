@@ -1,5 +1,5 @@
 // Capa de datos de ESTUDIANTES y sus CUENTAS. La pantalla "Estudiantes" solo usa `estudiantes`.
-// - Modo real: tabla students del año escolar activo + Edge Functions crear-cuentas / restablecer-contrasena.
+// Usa la tabla students del año escolar activo + Edge Functions crear-cuentas / restablecer-contrasena.
 // Las contraseñas nunca se guardan: solo se devuelven a la pantalla.
 
 import { FunctionsHttpError } from '@supabase/supabase-js';

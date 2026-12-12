@@ -3,8 +3,9 @@
 // Solo usa las capas de datos `estudiantes` e `inscripcion` (esta última, dentro de SeccionInscripcion).
 
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { estudiantes, type ResultadoGuardado } from '../data/estudiantes';
-import { inscritos, type Inscrito } from '../data/inscritos';
+import { estudiantes, type RepositorioEstudiantes, type ResultadoGuardado } from '../data/estudiantes';
+import { fechasInscripcion, type FechasCoordinacion } from '../data/inscripcion';
+import { inscritos, type Inscrito, type LecturaInscritos } from '../data/inscritos';
 import { GRADOS, esPreescolar, etiquetaGrado } from '../data/grados';
 import { descargarPlantilla, leerExcelEstudiantes, type ResultadoImportacion } from '../lib/excel';
 import {
@@ -37,7 +38,12 @@ const SALONES_POR_PAGINA = 10;
 /** Cada cuánto se vuelve a leer lo que guardaron los estudiantes. */
 const ACTUALIZAR_CADA_MS = 30_000;
 
-export function AdminImportar() {
+/** Por defecto usa Supabase; las pruebas le pasan clases en memoria que cumplen las mismas interfaces. */
+export function AdminImportar({ fuente = estudiantes, fuenteInscritos = inscritos, fuenteFechas = fechasInscripcion }: {
+  fuente?: RepositorioEstudiantes;
+  fuenteInscritos?: LecturaInscritos;
+  fuenteFechas?: FechasCoordinacion;
+}) {
   const [lista, setLista] = useState<EstudianteRegistrado[]>([]);
   const [errorCarga, setErrorCarga] = useState('');
   /** null = todavía no se ha podido leer (no confundir con "nadie ha elegido"). */
@@ -57,21 +63,21 @@ export function AdminImportar() {
 
   const recargar = useCallback(async () => {
     try {
-      setLista(await estudiantes.listar());
+      setLista(await fuente.listar());
       setErrorCarga('');
     } catch (err) {
       setErrorCarga((err as Error).message);
     }
-  }, []);
+  }, [fuente]);
 
   // Carga inicial (después de cada operación se usa recargar()).
   useEffect(() => {
     let vigente = true;
-    estudiantes.listar()
+    fuente.listar()
       .then((l) => { if (vigente) setLista(l); })
       .catch((err: Error) => { if (vigente) setErrorCarga(err.message); });
     return () => { vigente = false; };
-  }, []);
+  }, [fuente]);
 
   // Lo que guardan los estudiantes aparece solo, sin recargar la página.
   useEffect(() => {
@@ -81,7 +87,7 @@ export function AdminImportar() {
       if (consulta.enCurso || document.hidden) return;
       consulta.enCurso = true;
       try {
-        const m = await inscritos.listar();
+        const m = await fuenteInscritos.listar();
         if (vigente) { setCentros(m); setErrorCentros(''); }
       } catch {
         if (vigente) setErrorCentros('No se pudieron actualizar los centros de los estudiantes. Se intentará de nuevo en 30 segundos.');
@@ -93,7 +99,7 @@ export function AdminImportar() {
     const reloj = setInterval(leer, ACTUALIZAR_CADA_MS);
     document.addEventListener('visibilitychange', leer);
     return () => { vigente = false; clearInterval(reloj); document.removeEventListener('visibilitychange', leer); };
-  }, []);
+  }, [fuenteInscritos]);
 
   const salones = useMemo(() => agruparPorSalon(lista), [lista]);
   const porId = useMemo(() => new Map(lista.map((e) => [e.id, e])), [lista]);
@@ -118,7 +124,7 @@ export function AdminImportar() {
     if (!resultado) return;
     setOcupado('Guardando estudiantes…');
     try {
-      const g = await estudiantes.importar(resultado.validos);
+      const g = await fuente.importar(resultado.validos);
       setResultado(null);
       setGuardado(g);
       setAviso({
@@ -138,7 +144,7 @@ export function AdminImportar() {
     setAviso(null);
     const r = await crearEnLotes(
       ids,
-      (lote) => estudiantes.crearCuentas(lote),
+      (lote) => fuente.crearCuentas(lote),
       (i, n) => setOcupado(n > 1 ? `Creando cuentas: lote ${i} de ${n}…` : 'Creando cuentas…'),
     );
     setOcupado('');
@@ -155,7 +161,7 @@ export function AdminImportar() {
     setAviso(null);
     setOcupado('Restableciendo contraseña…');
     try {
-      const r = await estudiantes.restablecerContrasena(e.id);
+      const r = await fuente.restablecerContrasena(e.id);
       setVistaTarjetas({ titulo: `Contraseña nueva de ${e.nombres} ${e.apellidos}`, tarjetas: armarTarjetas([r], porId), resultados: [] });
     } catch (err) {
       setAviso({ tipo: 'error', texto: (err as Error).message });
@@ -202,7 +208,7 @@ export function AdminImportar() {
       </div>
 
       <div role="tabpanel" id="panel-inscripcion" aria-labelledby="pestana-inscripcion" hidden={pestana !== 'inscripcion'}>
-        <SeccionInscripcion />
+        <SeccionInscripcion fuente={fuenteFechas} />
       </div>
 
       <div role="tabpanel" id="panel-importar" aria-labelledby="pestana-importar" hidden={pestana !== 'importar'}>

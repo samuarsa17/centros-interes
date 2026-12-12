@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Diagrama de clases — capa de datos</title>
+<link rel="stylesheet" href="uml.css"><script src="uml.js"></script>
+<style>
+  .rejilla { display: grid; grid-template-columns: repeat(7, 330px); column-gap: 60px; row-gap: 70px; align-items: start; }
+  .supabase { margin-right: 40px; }
+  .fila-mem { margin-top: -30px; }
+  .pie { width: 2670px; display: grid; grid-template-columns: 640px 560px 520px 1fr; gap: 24px; margin-top: 40px; align-items: start; }
+</style></head>
+<body><div id="lienzo">
+<h1>Diagrama de clases — capa de datos (src/data) y pantallas que la usan</h1>
+<p class="subtitulo">Aplicación Centros de Interés · I.E. San Francisco de Asís · Corresponde al código de la rama Develop del 11 de diciembre de 2026.</p>
+
+<div class="rejilla">
+  <!-- Fila 1: pantallas -->
+  <div class="caja pantalla" id="p-sel" style="grid-column:1"><div class="cab"><span class="estereotipo">«componente React»</span><b>SeleccionPreferencias</b><br><code>fuente: InscripcionEstudiante</code></div></div>
+  <div class="caja pantalla" id="p-sec" style="grid-column:2"><div class="cab"><span class="estereotipo">«componente React»</span><b>SeccionInscripcion</b><br><code>fuente: FechasCoordinacion</code></div></div>
+  <div class="caja pantalla" id="p-imp" style="grid-column:3 / span 2"><div class="cab"><span class="estereotipo">«componente React»</span><b>AdminImportar</b><br><code>fuente: RepositorioEstudiantes · fuenteInscritos: LecturaInscritos · fuenteFechas: FechasCoordinacion</code></div></div>
+  <div class="caja pantalla" id="p-ofe" style="grid-column:5"><div class="cab"><span class="estereotipo">«componente React»</span><b>AdminOferta</b><br><code>fuente: RepositorioOferta</code></div></div>
+  <div class="caja pantalla" id="p-doc" style="grid-column:6"><div class="cab"><span class="estereotipo">«componente React»</span><b>AdminDocentes</b><br><code>fuente: RepositorioDocentes</code></div></div>
+  <div class="caja pantalla" id="p-asi" style="grid-column:7"><div class="cab"><span class="estereotipo">«componente React»</span><b>AdminAsignacion</b><br><code>fuente: RepositorioAsignacion</code></div></div>
+
+  <!-- Fila 2: interfaces -->
+  <div class="caja interfaz" id="i-ins"><div class="cab"><span class="estereotipo">«interface» · inscripcion.ts</span><b>InscripcionEstudiante</b></div>
+    <div class="sec">+ miEstudiante(): Promise&lt;Estudiante | null&gt;<br>+ miOferta(): Promise&lt;OfertaPublica[]&gt;<br>+ misPreferencias(): Promise&lt;Preferencias&gt;<br>+ misFechas(): Promise&lt;FechasInscripcion&gt;<br>+ guardarMisPreferencias(ids: Preferencias)<br>&nbsp;&nbsp;: Promise&lt;void&gt;</div></div>
+  <div class="caja interfaz" id="i-fec"><div class="cab"><span class="estereotipo">«interface» · inscripcion.ts</span><b>FechasCoordinacion</b></div>
+    <div class="sec">+ leer(): Promise&lt;FechasInscripcion&gt;<br>+ guardar(f: FechasInscripcion)<br>&nbsp;&nbsp;: Promise&lt;FechasInscripcion&gt;</div></div>
+  <div class="caja interfaz" id="i-insc"><div class="cab"><span class="estereotipo">«interface» · inscritos.ts</span><b>LecturaInscritos</b></div>
+    <div class="sec">+ listar(): Promise&lt;Map&lt;string, Inscrito&gt;&gt;</div></div>
+  <div class="caja interfaz" id="i-est"><div class="cab"><span class="estereotipo">«interface» · estudiantes.ts</span><b>RepositorioEstudiantes</b></div>
+    <div class="sec">+ listar(): Promise&lt;EstudianteRegistrado[]&gt;<br>+ importar(validos: Estudiante[])<br>&nbsp;&nbsp;: Promise&lt;ResultadoGuardado&gt;<br>+ crearCuentas(ids: number[])<br>&nbsp;&nbsp;: Promise&lt;ResultadoCuenta[]&gt;<br>+ restablecerContrasena(id: number)<br>&nbsp;&nbsp;: Promise&lt;ResultadoCuenta&gt;</div></div>
+  <div class="caja interfaz" id="i-ofe"><div class="cab"><span class="estereotipo">«interface» · oferta.ts</span><b>RepositorioOferta</b></div>
+    <div class="sec">+ cargar(): Promise&lt;DatosOferta&gt;<br>+ actualizar(id: number, cambios: CambiosOferta)<br>&nbsp;&nbsp;: Promise&lt;void&gt;<br>+ crear(nueva: NuevaOferta): Promise&lt;string&gt;</div></div>
+  <div class="caja interfaz" id="i-doc"><div class="cab"><span class="estereotipo">«interface» · docentes.ts</span><b>RepositorioDocentes</b></div>
+    <div class="sec">+ listar(): Promise&lt;Docente[]&gt;<br>+ crear(nombre: string, correo: string)<br>&nbsp;&nbsp;: Promise&lt;string&gt;<br>+ editar(id: number, nombre: string,<br>&nbsp;&nbsp;correo: string): Promise&lt;string&gt;<br>+ cambiarEstado(id: number, activo: boolean)<br>&nbsp;&nbsp;: Promise&lt;void&gt;<br>+ eliminar(id: number): Promise&lt;void&gt;<br>+ crearCuenta(id: number): Promise&lt;CuentaDocente&gt;<br>+ restablecerContrasena(id: number)<br>&nbsp;&nbsp;: Promise&lt;CuentaDocente&gt;<br>+ quitarCuenta(id: number): Promise&lt;void&gt;</div></div>
+  <div class="caja interfaz" id="i-asi"><div class="cab"><span class="estereotipo">«interface» · asignacion.ts</span><b>RepositorioAsignacion</b></div>
+    <div class="sec">+ cargar(): Promise&lt;DatosAsignacion&gt;<br>+ elegirCentroSalon(salon: Salon,<br>&nbsp;&nbsp;ofertaId: number | null): Promise&lt;void&gt;<br>+ guardarPropuesta(resultado:<br>&nbsp;&nbsp;ResultadoAsignacion): Promise&lt;void&gt;<br>+ ajustar(codigo: string, ofertaId: number,<br>&nbsp;&nbsp;motivo: string): Promise&lt;void&gt;<br>+ aprobar(): Promise&lt;void&gt;<br>+ reabrir(motivo: string): Promise&lt;void&gt;<br>+ listarEventosPropuesta()<br>&nbsp;&nbsp;: Promise&lt;EventoPropuesta[]&gt;</div></div>
+
+  <!-- Fila 3: implementaciones con Supabase -->
+  <div class="caja supabase" id="s-ins"><div class="cab"><span class="estereotipo">clase · Supabase</span><b>InscripcionSupabase</b><br><small>instancia: inscripcionReal</small></div>
+    <div class="sec">(sin atributos)</div><div class="sec">+ miEstudiante() · + miOferta()<br>+ misPreferencias() · + misFechas()<br>+ guardarMisPreferencias(ids)</div></div>
+  <div class="caja supabase" id="s-fec"><div class="cab"><span class="estereotipo">clase · Supabase</span><b>FechasSupabase</b><br><small>instancia: fechasInscripcion</small></div>
+    <div class="sec">(sin atributos)</div><div class="sec">+ leer() · + guardar(f)</div></div>
+  <div class="caja supabase" id="s-insc"><div class="cab"><span class="estereotipo">«objeto» · Supabase</span><b>inscritos</b></div>
+    <div class="sec">listar = listarSupabase</div></div>
+  <div class="caja supabase" id="s-est"><div class="cab"><span class="estereotipo">clase · Supabase</span><b>EstudiantesSupabase</b><br><small>instancia: estudiantes</small></div>
+    <div class="sec">(sin atributos)</div><div class="sec">- anoActivo(): Promise&lt;number&gt;<br>+ listar() · + importar(validos)<br>+ crearCuentas(ids)<br>+ restablecerContrasena(id)</div></div>
+  <div class="caja supabase" id="s-ofe"><div class="cab"><span class="estereotipo">clase · Supabase</span><b>OfertaSupabase</b><br><small>instancia: ofertas</small></div>
+    <div class="sec">(sin atributos)</div><div class="sec">+ cargar() · + actualizar(id, cambios)<br>+ crear(nueva)</div></div>
+  <div class="caja supabase" id="s-doc"><div class="cab"><span class="estereotipo">clase · Supabase</span><b>DocentesSupabase</b><br><small>instancia: docentes</small></div>
+    <div class="sec">(sin atributos)</div><div class="sec">+ listar() · + crear() · + editar()<br>+ cambiarEstado() · + eliminar()<br>+ crearCuenta() · + quitarCuenta()<br>+ restablecerContrasena()</div></div>
+  <div class="caja supabase" id="s-asi"><div class="cab"><span class="estereotipo">clase · Supabase</span><b>AsignacionSupabase</b><br><small>instancia: asignacion</small></div>
+    <div class="sec">- ultimo: DatosAsignacion | null<br>- idPorCodigo: Map&lt;string, number&gt;<br>- corridaActual: number | null<br>- centroPorSalon: Map | null<br>- ultimaGeneracion: {corrida,<br>&nbsp;&nbsp;advertencias, sorteos} | null</div>
+    <div class="sec">+ cargar() · + elegirCentroSalon()<br>+ guardarPropuesta() · + ajustar()<br>+ aprobar() · + reabrir()<br>+ listarEventosPropuesta()</div></div>
+
+  <!-- Fila 4: implementaciones en memoria (pruebas) -->
+  <div class="caja memoria fila-mem" id="m-ins"><div class="cab"><span class="estereotipo">clase · en memoria (pruebas)</span><b>InscripcionEnMemoria</b></div>
+    <div class="sec">+ desconectado: boolean<br>- estudiante: Estudiante | null<br>- oferta: OfertaPublica[]<br>- preferencias: Preferencias<br>+ fechas: FechasInscripcion</div>
+    <div class="sec">- revisarConexion(): void<br>+ guardadas(): Preferencias<br>+ (los 5 métodos de la interfaz)</div></div>
+  <div class="caja memoria fila-mem" id="m-fec"><div class="cab"><span class="estereotipo">clase · en memoria (pruebas)</span><b>FechasEnMemoria</b></div>
+    <div class="sec">- fechas: FechasInscripcion</div><div class="sec">+ leer() · + guardar(f)</div></div>
+  <div class="caja memoria fila-mem" id="m-insc"><div class="cab"><span class="estereotipo">clase · en memoria (pruebas)</span><b>InscritosEnMemoria</b></div>
+    <div class="sec">- preferencias: Record&lt;string, Preferencias&gt;<br>- oferta: Pick&lt;Oferta, 'id' | 'nombre'&gt;[]</div><div class="sec">+ listar()</div></div>
+  <div class="caja memoria fila-mem" id="m-est"><div class="cab"><span class="estereotipo">clase · en memoria (pruebas)</span><b>EstudiantesEnMemoria</b></div>
+    <div class="sec">- lista: EstudianteRegistrado[]<br>- siguienteId: number</div><div class="sec">+ (los 4 métodos de la interfaz)</div></div>
+  <div class="caja memoria fila-mem" id="m-ofe"><div class="cab"><span class="estereotipo">clase · en memoria (pruebas)</span><b>OfertaEnMemoria</b></div>
+    <div class="sec">- datos: DatosOferta<br>- siguienteId: number</div><div class="sec">+ (los 3 métodos de la interfaz)</div></div>
+  <div class="caja memoria fila-mem" id="m-doc"><div class="cab"><span class="estereotipo">clase · en memoria (pruebas)</span><b>DocentesEnMemoria</b></div>
+    <div class="sec">- lista: Docente[]<br>- siguienteId: number</div><div class="sec">- buscar(id: number): Docente<br>+ (los 8 métodos de la interfaz)</div></div>
+  <div class="caja memoria fila-mem" id="m-asi"><div class="cab"><span class="estereotipo">clase · en memoria (pruebas)</span><b>AsignacionEnMemoria</b></div>
+    <div class="sec">- estudiantes: Estudiante[]<br>- oferta: Oferta[]<br>- preferencias: Record&lt;string, Preferencias&gt;<br>- propuesta: Propuesta | null<br>- historial: CambioHistorial[]<br>- eventos: EventoPropuesta[]<br>- centroPorSalon: Map&lt;string, number&gt;<br>- siguienteEvento: number</div>
+    <div class="sec">- registrar(evento, motivo, detalle): void<br>+ (los 7 métodos de la interfaz)</div></div>
+</div>
+
+<div class="pie">
+  <div class="caja modulo"><div class="cab"><span class="estereotipo">«módulo» · autenticacion.ts (sin interfaz)</span><b>autenticacion</b></div>
+    <div class="sec">+ estadoActual(): Promise&lt;EstadoAcceso | null&gt;<br>+ iniciarSesion(usuario, contrasena)<br>+ verificarCodigo(codigo)<br>+ prepararActivacion(): Promise&lt;DatosActivacion&gt;<br>+ confirmarActivacion(factorId, codigo)<br>+ cerrarSesion() · + alCerrarseLaSesion(aviso)</div>
+    <div class="sec">Lo usan: App, Login, VerificarCodigo,<br>ActivarVerificacion</div></div>
+  <div class="caja modulo"><div class="cab"><span class="estereotipo">«módulo» · misCentros.ts (sin interfaz)</span><b>misCentros</b></div>
+    <div class="sec">+ cargarMisCentros(): Promise&lt;DatosDocente&gt;</div>
+    <div class="sec">Lo usa: MisCentros (pantalla del docente)</div></div>
+  <div class="caja modulo"><div class="cab"><span class="estereotipo">«módulos auxiliares»</span><b>anoEscolar · paginas · grados</b></div>
+    <div class="sec">+ leerAnoActivo(): Promise&lt;AnoActivo&gt;<br>+ leerTodo(consulta, que): Promise&lt;T[]&gt;<br>+ normalizarGrado(texto) · claveSalon(s)</div></div>
+  <div class="nota leyenda">
+    <b>Cómo leerlo</b><br>
+    <svg width="46" height="12"><line x1="0" y1="6" x2="34" y2="6" stroke="#333" stroke-dasharray="6 4"/><path d="M34,1 L44,6 L34,11 Z" fill="#fff" stroke="#333"/></svg>realiza (implementa) la interfaz<br>
+    <svg width="46" height="12"><line x1="0" y1="6" x2="42" y2="6" stroke="#333" stroke-dasharray="6 4"/><path d="M34,1 L44,6 L34,11" fill="none" stroke="#333"/></svg>usa (depende de la interfaz)<br>
+    <svg width="46" height="12"><path d="M1,6 L8,2 L15,6 L8,10 Z" fill="#333"/><line x1="15" y1="6" x2="44" y2="6" stroke="#333"/></svg>contiene (composición)<br>
+    + público · − privado. Las pantallas reciben la interfaz en el parámetro <code>fuente</code>: en la app, la clase de Supabase
+    (valor por defecto); en las pruebas de pantalla (<code>*.test.tsx</code>), la clase en memoria. Las clases en memoria aplican las
+    mismas reglas de <code>src/lib</code> y no entran en el sitio publicado.
+  </div>
+</div>
+</div>
+<script>
+const col = ['ins', 'fec', 'insc', 'est', 'ofe', 'doc', 'asi'];
+const f = [];
+for (const c of col) {
+  f.push({ de: 's-' + c, a: 'i-' + c, tipo: 'realiza', vertical: true, desdeX: 0.5 });
+  f.push({ de: 'm-' + c, a: 'i-' + c, tipo: 'realiza', vertical: true, desdeX: 0.94 });
+}
+f.push({ de: 'p-sel', a: 'i-ins', tipo: 'usa', vertical: true });
+f.push({ de: 'p-sec', a: 'i-fec', tipo: 'usa', vertical: true });
+f.push({ de: 'p-imp', a: 'i-insc', tipo: 'usa', vertical: true, desdeX: 0.25 });
+f.push({ de: 'p-imp', a: 'i-est', tipo: 'usa', vertical: true, desdeX: 0.75 });
+f.push({ de: 'p-imp', a: 'p-sec', tipo: 'compone', texto: "contiene", textoDy: 24, textoDx: -26 });
+f.push({ de: 'p-ofe', a: 'i-ofe', tipo: 'usa', vertical: true });
+f.push({ de: 'p-doc', a: 'i-doc', tipo: 'usa', vertical: true });
+f.push({ de: 'p-asi', a: 'i-asi', tipo: 'usa', vertical: true });
+dibujar(f);
+</script>
+</body></html>

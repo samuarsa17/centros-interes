@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Casos de uso — Estudiante</title>
+<link rel="stylesheet" href="uml.css"><script src="uml.js"></script>
+<style>
+  .marco { display: grid; grid-template-columns: 170px 820px; column-gap: 50px; align-items: center; }
+  .sistema { display: grid; grid-template-columns: 330px 330px; column-gap: 100px; row-gap: 26px; }
+  .cu { min-height: 64px; }
+  .actores { display: flex; flex-direction: column; gap: 120px; align-items: center; }
+</style></head>
+<body><div id="lienzo">
+<h1>Casos de uso — Estudiante</h1>
+<p class="subtitulo">Estudiantes de 1.° a 11.°. Preescolar no tiene cuenta: sus docentes titulares definen el centro y coordinación lo registra.</p>
+<div class="marco">
+  <div class="actores">
+    <div class="actor" id="a-est" data-nombre="Estudiante<br><small>(1.° a 11.°)</small>"></div>
+  </div>
+  <div class="sistema"><div class="titulo-sistema">Aplicación Centros de Interés</div>
+    <div class="cu" id="c1" style="grid-column:1">Iniciar sesión con código<br>institucional y contraseña</div>
+    <div class="cu secundario" id="c1b" style="grid-column:2">Ver «Usuario o contraseña<br>incorrectos»</div>
+    <div class="cu" id="c2" style="grid-column:1">Consultar los centros<br>autorizados para su grado</div>
+    <div class="cu secundario" id="c2b" style="grid-column:2">Ver el estado de la inscripción<br>(abierta, por abrir o cerrada)</div>
+    <div class="cu" id="c3" style="grid-column:1">Elegir 3 centros en orden</div>
+    <div class="cu secundario" id="c3b" style="grid-column:2">Reordenar o quitar<br>una opción</div>
+    <div class="cu" id="c4" style="grid-column:1">Guardar sus preferencias</div>
+    <div class="cu secundario" id="c4b" style="grid-column:2">Validar: inscripción abierta,<br>3 distintas, del grado</div>
+    <div class="cu" id="c5" style="grid-column:1">Ver sus preferencias<br>guardadas</div>
+    <div class="cu" id="c6" style="grid-column:1">Cerrar sesión</div>
+  </div>
+</div>
+<p class="subtitulo" style="margin:18px 0 0">El estudiante nunca ve al docente líder, el cupo ni el centro que se le asigna. Con la inscripción cerrada, la pantalla queda en solo lectura.</p>
+</div>
+<script src="actor.js"></script>
+<script>
+dibujar([
+  ...['c1', 'c2', 'c3', 'c4', 'c5', 'c6'].map((c) => ({ de: 'a-est', a: c, tipo: 'linea', ancla: 'izq' })),
+  { de: 'c1b', a: 'c1', tipo: 'extiende', textoDy: -6, textoDx: -26 },
+  { de: 'c2', a: 'c2b', tipo: 'incluye', textoDy: -6, textoDx: -26 },
+  { de: 'c3b', a: 'c3', tipo: 'extiende', textoDy: -6, textoDx: -26 },
+  { de: 'c4', a: 'c4b', tipo: 'incluye', textoDy: -6, textoDx: -26 },
+]);
+</script>
+</body></html>

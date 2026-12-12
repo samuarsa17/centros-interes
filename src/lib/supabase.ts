@@ -4,7 +4,7 @@
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-export const MENSAJE_SIN_CONFIGURACION =
+const MENSAJE_SIN_CONFIGURACION =
   'Falta configurar Supabase: revisa VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY en .env.local.';
 
 let cliente: SupabaseClient | null = null;

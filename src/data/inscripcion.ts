@@ -1,6 +1,6 @@
 // Capa de datos de la INSCRIPCIÓN.
 // - Estudiante (`InscripcionEstudiante`): su fila, su oferta (sin docente ni cupo), sus preferencias y las fechas.
-//   En modo real la identidad sale SIEMPRE de la sesión (RLS y funciones de la base de datos), nunca de la pantalla.
+//   La identidad sale SIEMPRE de la sesión (RLS y funciones de la base de datos), nunca de la pantalla.
 // - Coordinación (`fechasInscripcion`): leer y cambiar las fechas del año escolar activo.
 // Las pantallas solo usan este archivo; nunca importan Supabase.
 

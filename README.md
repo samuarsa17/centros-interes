@@ -6,7 +6,19 @@ Práctica de Tecnología en Desarrollo de Software (UNAB).
 Publicada en **https://centros-interes-sfa.pages.dev** (Cloudflare Pages, se actualiza sola con cada cambio en `main`).
 Los datos viven en **Supabase** (PostgreSQL + Auth), protegidos con políticas RLS.
 
-La explicación completa del código está en [`docs/explicacion-del-codigo.md`](docs/explicacion-del-codigo.md).
+English version: [`README.en.md`](README.en.md).
+
+## Documentación
+
+| Documento | Para qué |
+|---|---|
+| [`docs/documento-tecnico.md`](docs/documento-tecnico.md) | Documento técnico final: especificación, requisitos funcionales y no funcionales, metodología, resultados, conclusiones y uso de IA. |
+| [`docs/manual-de-usuario.md`](docs/manual-de-usuario.md) | Pasos con capturas para estudiantes, docentes y coordinación. |
+| [`docs/manual-de-operacion.md`](docs/manual-de-operacion.md) | Copias de seguridad, restauración y recuperación del servicio. |
+| [`docs/explicacion-del-codigo.md`](docs/explicacion-del-codigo.md) | Recorrido técnico del código, la base de datos y la seguridad. |
+| [`docs/diagramas/`](docs/diagramas/) | Casos de uso, mockups, diagramas de clases y arquitectura (fuentes en `fuentes/`). |
+| [`docs/validacion/registro-de-validaciones.md`](docs/validacion/registro-de-validaciones.md) | Reuniones y decisiones aprobadas, para firmar. |
+| [`supabase/esquema/LEEME.md`](supabase/esquema/LEEME.md) | Esquema completo de la base y cómo reconstruirla. |
 
 ## Quién usa la aplicación
 
@@ -28,7 +40,7 @@ Requisitos: [Node.js](https://nodejs.org) 22 o superior y un archivo `.env.local
 ```bash
 npm install      # instala las dependencias (solo la primera vez)
 npm run dev      # abre la app en http://localhost:5173 (inicio de sesión real)
-npm test         # pruebas automáticas
+npm test         # 242 pruebas automáticas (reglas y pantallas)
 npm run build    # revisa tipos y genera la versión para publicar en dist/
 ```
 
@@ -44,15 +56,22 @@ Para probar la importación usa `ejemplos/estudiantes_prueba.xlsx` (datos fictic
 
 ```
 src/
-  pages/                Pantallas (nunca hablan con Supabase directamente)
-  data/                 Capa de datos: la única parte que usa Supabase
+  pages/                Pantallas (nunca hablan con Supabase directamente) y sus pruebas (*.test.tsx)
+  data/                 Capa de datos: interfaces + clases que usan Supabase (enMemoria.ts: versiones para pruebas)
   lib/                  Reglas puras (algoritmo, validaciones, reportes) con sus pruebas
+  pruebas/              Datos ficticios y ayudas para las pruebas de pantallas
   types.ts              Tipos de datos (reflejan las tablas de Supabase)
 supabase/
-  migrations/           Cambios a la base de datos (ya aplicados)
+  esquema/              Esquema completo de la base y datos de la oferta (para reconstruirla)
+  migrations/           Cambios a la base de datos (ya aplicados; ya incluidos en esquema/)
   functions/            Edge Functions: cuentas de estudiantes y de docentes (crear, restablecer, quitar)
-scripts/                Simulación 2027 y pruebas contra Supabase
+scripts/                Simulación 2027, copia de seguridad y pruebas contra Supabase
+docs/                   Documentación, manuales, diagramas y registro de validaciones
 ```
+
+Cada módulo de `src/data` define una **interfaz** (por ejemplo `RepositorioOferta`). Las pantallas la reciben en el
+parámetro `fuente`: en la app, la clase que usa Supabase; en las pruebas de pantalla, una clase en memoria con las
+mismas reglas (`src/data/enMemoria.ts`), que no entra en el sitio publicado.
 
 ## Reglas de privacidad
 

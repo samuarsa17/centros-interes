@@ -2,7 +2,7 @@
 // con los botones rápidos "Abrir ahora" y "Cerrar ahora". Solo usa la capa de datos `fechasInscripcion`.
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { fechasInscripcion } from '../data/inscripcion';
+import { fechasInscripcion, type FechasCoordinacion } from '../data/inscripcion';
 import {
   MENSAJE_SIN_CIERRE_FUTURO, abrirAhora, bogotaAIso, cerrarAhora, estadoInscripcion, isoABogota, textoEstado,
   validarFechas, type FechasInscripcion,
@@ -12,7 +12,7 @@ type Aviso = { tipo: 'exito' | 'error'; texto: string };
 
 const REVISION_MS = 30_000;
 
-export function SeccionInscripcion() {
+export function SeccionInscripcion({ fuente = fechasInscripcion }: { fuente?: FechasCoordinacion }) {
   const [guardadas, setGuardadas] = useState<FechasInscripcion | null>(null);
   const [abre, setAbre] = useState('');
   const [cierra, setCierra] = useState('');
@@ -24,7 +24,7 @@ export function SeccionInscripcion() {
 
   useEffect(() => {
     let vigente = true;
-    fechasInscripcion.leer()
+    fuente.leer()
       .then((f) => {
         if (!vigente) return;
         setGuardadas(f);
@@ -33,7 +33,7 @@ export function SeccionInscripcion() {
       })
       .catch((err: Error) => { if (vigente) setErrorCarga(err.message); });
     return () => { vigente = false; };
-  }, []);
+  }, [fuente]);
 
   // El estado ("abierta", "abre el…") cambia con la hora: se recalcula cada 30 s.
   useEffect(() => {
@@ -45,7 +45,7 @@ export function SeccionInscripcion() {
     setOcupado(true);
     setAviso(null);
     try {
-      const nuevas = await fechasInscripcion.guardar(f);
+      const nuevas = await fuente.guardar(f);
       setGuardadas(nuevas);
       setAbre(isoABogota(nuevas.abre));
       setCierra(isoABogota(nuevas.cierra));

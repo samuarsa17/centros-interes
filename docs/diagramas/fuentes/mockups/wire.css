@@ -1,0 +1,32 @@
+/* Bocetos de baja fidelidad: solo grises, sin colores ni imágenes reales. */
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; font-family: "Comic Sans MS", "Chalkboard SE", "Segoe Print", Arial, sans-serif; color: #333; }
+#lienzo { width: 1200px; padding: 22px; background: #fff; }
+.etiqueta { font-family: Arial, sans-serif; font-size: 13px; color: #666; margin-bottom: 8px; display: flex; justify-content: space-between; }
+.etiqueta b { color: #333; font-size: 15px; }
+.pantalla { border: 2.5px solid #444; border-radius: 10px; min-height: 700px; display: flex; flex-direction: column; background: #fff; }
+.barra { height: 56px; border-bottom: 2px solid #444; display: flex; align-items: center; gap: 16px; padding: 0 18px; flex: none; }
+.logo { width: 34px; height: 34px; border: 2px solid #444; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; }
+.menu { display: flex; gap: 22px; margin-left: 24px; font-size: 15px; }
+.menu .activo { border-bottom: 3px solid #333; font-weight: bold; }
+.salir { margin-left: auto; }
+.cuerpo { padding: 22px 26px; flex: 1; display: flex; flex-direction: column; gap: 16px; }
+h2 { margin: 0; font-size: 26px; }
+.caja { border: 2px solid #555; border-radius: 8px; padding: 12px; }
+.gris { background: #eee; }
+.oscuro { background: #bbb; }
+.btn { border: 2px solid #444; border-radius: 8px; padding: 9px 16px; display: inline-block; font-size: 14px; background: #fff; }
+.btn.prim { background: #555; color: #fff; }
+.campo { border: 2px solid #777; border-radius: 6px; height: 40px; display: flex; align-items: center; padding: 0 10px; color: #999; font-size: 14px; }
+.linea { height: 10px; background: #ccc; border-radius: 5px; margin: 6px 0; }
+.fila { display: flex; gap: 14px; align-items: center; }
+.tarjetas { display: flex; gap: 14px; }
+.tarjetas .caja { flex: 1; text-align: center; font-size: 13px; }
+.tarjetas .caja b { display: block; font-size: 26px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { border-bottom: 1.5px solid #aaa; padding: 8px 6px; text-align: left; }
+th { border-bottom: 2.5px solid #444; }
+.chip { border: 1.5px solid #555; border-radius: 12px; padding: 1px 9px; font-size: 12px; }
+.icono { display: inline-block; width: 30px; height: 30px; border: 2px solid #555; border-radius: 6px; text-align: center; line-height: 26px; font-size: 13px; }
+.nota { font-family: Arial, sans-serif; font-size: 12.5px; color: #555; border-left: 4px solid #999; padding: 4px 10px; background: #f6f6f6; }
+.x { position: relative; background: #f2f2f2; border: 2px dashed #888; }

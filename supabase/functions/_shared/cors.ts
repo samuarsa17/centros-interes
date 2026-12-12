@@ -11,7 +11,7 @@ function origenesPermitidos(): string[] {
     .filter(Boolean)
 }
 
-export function encabezadosCors(req: Request): Record<string, string> {
+function encabezadosCors(req: Request): Record<string, string> {
   const encabezados: Record<string, string> = {
     'Access-Control-Allow-Headers': ENCABEZADOS_PERMITIDOS,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',

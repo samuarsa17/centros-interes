@@ -1,5 +1,5 @@
 // Capa de datos de "qué eligió cada estudiante" (pantalla Estudiantes, solo coordinación). SOLO LECTURA.
-// - Modo real: student_preferences y la propuesta más reciente del año activo (RLS exige coordinación con aal2).
+// Lee student_preferences y la propuesta más reciente del año activo (RLS exige coordinación con aal2).
 // No usa asignacion.cargar() porque esa llamada guarda estado para la pantalla Asignación y trae los historiales.
 
 import { obtenerSupabase } from '../lib/supabase';
@@ -49,4 +49,9 @@ async function listarSupabase(): Promise<Map<string, Inscrito>> {
   return armarInscritos(preferencias, oferta, propuesta);
 }
 
-export const inscritos = { listar: listarSupabase };
+/** Lo que la pantalla Estudiantes necesita leer (las pruebas le pasan una versión en memoria). */
+export interface LecturaInscritos {
+  listar(): ReturnType<typeof listarSupabase>;
+}
+
+export const inscritos: LecturaInscritos = { listar: listarSupabase };

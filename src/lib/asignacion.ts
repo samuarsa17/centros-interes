@@ -135,12 +135,12 @@ export function crearGenerador(semilla: number): () => number {
 }
 
 /** Genera una semilla al azar (usa el generador seguro del navegador o de Node). */
-export function generarSemilla(): number {
+function generarSemilla(): number {
   return globalThis.crypto.getRandomValues(new Uint32Array(1))[0];
 }
 
 /** Devuelve una copia barajada (algoritmo Fisher–Yates). */
-export function barajar<T>(lista: readonly T[], aleatorio: () => number): T[] {
+function barajar<T>(lista: readonly T[], aleatorio: () => number): T[] {
   const copia = [...lista];
   for (let i = copia.length - 1; i > 0; i--) {
     const j = Math.floor(aleatorio() * (i + 1));

@@ -1,7 +1,8 @@
 // Formulario de selección: el estudiante elige 3 Centros de Interés en orden de preferencia.
 // Solo ve los centros autorizados para su grado y NUNCA ve al docente líder.
 // Si la inscripción no está abierta, ve su oferta y sus preferencias guardadas, pero no puede cambiarlas.
-// Todo pasa por la capa de datos `fuente` (Supabase o demo); la pantalla no sabe cuál es.
+// Todo pasa por la capa de datos `fuente` (la interfaz InscripcionEstudiante): en la app es la clase de Supabase y en
+// las pruebas una clase en memoria; la pantalla no sabe cuál recibe.
 
 import { useEffect, useState } from 'react';
 import type { InscripcionEstudiante } from '../data/inscripcion';
@@ -53,7 +54,10 @@ export function SeleccionPreferencias({ fuente }: { fuente: InscripcionEstudiant
       setAhora(new Date());
       fuente.misFechas()
         .then((f) => { if (vigente) setFechas(f); })
-        .catch(() => { /* sin conexión: se conservan las fechas anteriores */ });
+        .catch((e: unknown) => {
+          // Sin conexión: se conservan las fechas anteriores y se reintenta en la siguiente revisión.
+          console.warn('No se pudieron releer las fechas de inscripción:', e);
+        });
     }, REVISION_MS);
     return () => { vigente = false; clearInterval(id); };
   }, [fuente]);
@@ -125,7 +129,11 @@ export function SeleccionPreferencias({ fuente }: { fuente: InscripcionEstudiant
     } catch (err) {
       setMensaje({ tipo: 'error', texto: (err as Error).message });
       // Por si la rechazó porque la inscripción cerró: se actualiza el estado.
-      fuente.misFechas().then(setFechas).catch(() => {});
+      fuente.misFechas().then(setFechas).catch((e: unknown) => {
+        // Si tampoco se pueden releer (p. ej. sin internet), se conservan las fechas anteriores: el estudiante ya ve
+        // el mensaje de error de arriba y la revisión de cada 30 s lo vuelve a intentar.
+        console.warn('No se pudieron releer las fechas de inscripción:', e);
+      });
       setAhora(new Date());
     } finally {
       setGuardando(false);

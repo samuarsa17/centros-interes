@@ -1,7 +1,7 @@
 // Capa de datos de los DOCENTES líderes (tabla teachers) y de sus CUENTAS. Solo coordinación.
 // Las cuentas (entrar con el correo institucional, rol "docente") las crea, restablece y quita la Edge Function
 // cuentas-docentes; las contraseñas nunca se guardan: solo se devuelven a la pantalla.
-// - Modo real: Supabase (RLS "Solo coordinación" con aal2). Solo se elimina a un docente INACTIVO que no esté
+// Supabase solo deja trabajar a coordinación con aal2 (RLS). Solo se elimina a un docente INACTIVO que no esté
 //   registrado en ningún centro (la base de datos tampoco lo permite: center_offerings apunta a teachers).
 // Antes de enviar se repiten las reglas de src/lib/docentes.ts; la base de datos decide al final.
 // Las pantallas nunca importan Supabase: usan `docentes`.

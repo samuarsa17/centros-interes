@@ -1,5 +1,5 @@
 // Capa de datos de la OFERTA de Centros de Interés (center_offerings + interest_centers + teachers + offering_grades).
-// - Modo real: Supabase (solo coordinación con aal2, por RLS).
+// Solo coordinación con aal2 puede leerla y cambiarla (RLS).
 // Se cambian el cupo, el docente líder y si está activa, y se agregan centros (crear_oferta). Cambiar grados queda para después.
 // El docente se ELIGE de la lista (los docentes se crean y editan en la pantalla "Docentes", src/data/docentes.ts).
 // Las pantallas nunca importan Supabase: usan `ofertas`.

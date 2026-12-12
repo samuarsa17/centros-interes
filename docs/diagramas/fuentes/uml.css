@@ -1,0 +1,38 @@
+/* Estilo común de los diagramas (UML y arquitectura). Se convierten a PNG con Chrome. */
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; }
+#lienzo { position: relative; display: inline-block; padding: 28px; background: #fff; }
+h1 { margin: 0 0 4px; font-size: 22px; color: #007A40; }
+.subtitulo { margin: 0 0 22px; font-size: 13px; color: #555; }
+svg.flechas { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.flecha-texto { font-size: 11px; fill: #444; font-style: italic; }
+
+/* Cajas UML (clases, interfaces, tipos) */
+.caja { position: relative; background: #fff; border: 1.5px solid #333; font-size: 11.5px; z-index: 1; }
+.caja .cab { padding: 5px 8px; text-align: center; border-bottom: 1.5px solid #333; }
+.caja .cab .estereotipo { display: block; font-size: 10.5px; color: #555; }
+.caja .cab b { font-size: 13px; }
+.caja .sec { padding: 4px 8px; border-top: 1px solid #333; min-height: 10px; font-family: Menlo, Consolas, monospace; font-size: 10.5px; line-height: 1.45; white-space: nowrap; }
+.caja .cab + .sec { border-top: 0; }
+.caja.interfaz { background: #E8F5EE; border-color: #007A40; }
+.caja.interfaz .cab, .caja.interfaz .sec { border-color: #007A40; }
+.caja.supabase { background: #fff; }
+.caja.memoria { background: #f4f4f4; border-style: dashed; }
+.caja.memoria .cab { border-bottom-style: dashed; }
+.caja.pantalla { background: #fffbe8; border-color: #8a6d00; }
+.caja.pantalla .cab { border: 0; }
+.caja.enum { background: #f7f7f7; }
+.caja.modulo { background: #fff; border-style: dotted; }
+.nota { position: relative; z-index: 1; background: #fffde7; border: 1px solid #b8a400; padding: 8px 10px; font-size: 11.5px; line-height: 1.45; }
+.leyenda { font-size: 11.5px; line-height: 1.7; }
+.leyenda svg { vertical-align: middle; margin-right: 6px; }
+
+/* Casos de uso */
+.sistema { position: relative; border: 2px solid #333; border-radius: 6px; padding: 38px 28px 24px; background: #fff; }
+.sistema > .titulo-sistema { position: absolute; top: 9px; left: 0; right: 0; text-align: center; font-weight: bold; font-size: 14px; }
+.cu { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; text-align: center;
+  border: 1.5px solid #007A40; background: #E8F5EE; border-radius: 50%; padding: 10px 22px; font-size: 13px; line-height: 1.25; }
+.cu.secundario { background: #fff; }
+.actor { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; font-size: 13px; font-weight: bold; text-align: center; }
+.paquete { border: 1px dashed #888; border-radius: 6px; padding: 22px 12px 12px; position: relative; }
+.paquete > .titulo-paquete { position: absolute; top: 4px; left: 10px; font-size: 11.5px; color: #555; font-weight: bold; }

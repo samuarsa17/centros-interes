@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Casos de uso — Coordinación</title>
+<link rel="stylesheet" href="uml.css"><script src="uml.js"></script>
+<style>
+  .sistema { display: grid; grid-template-columns: 560px 200px 560px; column-gap: 40px; align-items: center; }
+  .lado { display: flex; flex-direction: column; gap: 18px; }
+  .paquete { display: grid; column-gap: 40px; row-gap: 14px; align-items: center; }
+  .izq .paquete { grid-template-columns: 230px 270px; }
+  .der .paquete { grid-template-columns: 270px 230px; }
+  .cu { min-height: 58px; font-size: 12.5px; padding: 8px 18px; }
+  .izq .cu.principal { grid-column: 2; } .izq .cu.secundario { grid-column: 1; }
+  .der .cu.principal { grid-column: 1; } .der .cu.secundario { grid-column: 2; }
+  .centro { display: flex; justify-content: center; }
+</style></head>
+<body><div id="lienzo">
+<h1>Casos de uso — Coordinación</h1>
+<p class="subtitulo">Coordinación administra todo el proceso. Todas sus pantallas exigen la verificación en dos pasos (sesión aal2).</p>
+<div class="sistema"><div class="titulo-sistema">Aplicación Centros de Interés</div>
+  <div class="lado izq">
+    <div class="paquete"><span class="titulo-paquete">Acceso</span>
+      <div class="cu principal" id="acc1" style="grid-row:1 / span 2">Iniciar sesión con correo<br>y contraseña</div>
+      <div class="cu secundario" id="acc2" style="grid-row:1">Verificar con el código<br>de la app autenticadora</div>
+      <div class="cu secundario" id="acc3" style="grid-row:2">Activar la verificación<br>(primer ingreso)</div>
+    </div>
+    <div class="paquete"><span class="titulo-paquete">Oferta</span>
+      <div class="cu principal" id="ofe1" style="grid-row:1">Editar un centro<br>(cupo, docente, activo)</div>
+      <div class="cu principal" id="ofe2" style="grid-row:2">Agregar un centro</div>
+      <div class="cu secundario" id="ofe3" style="grid-row:1 / span 2">Revisar las reglas de cupo,<br>docente y propuesta aprobada</div>
+    </div>
+    <div class="paquete"><span class="titulo-paquete">Docentes</span>
+      <div class="cu principal" id="doc1" style="grid-row:1">Administrar docentes (agregar,<br>corregir, activar, eliminar)</div>
+      <div class="cu principal" id="doc2" style="grid-row:2">Crear, restablecer o quitar<br>la cuenta de un docente</div>
+      <div class="cu secundario" id="doc3" style="grid-row:2">Imprimir la tarjeta<br>con la contraseña</div>
+    </div>
+    <div class="paquete"><span class="titulo-paquete">Estudiantes</span>
+      <div class="cu principal" id="est1" style="grid-row:1">Importar estudiantes<br>desde Excel</div>
+      <div class="cu principal" id="est2" style="grid-row:2">Crear cuentas de estudiantes<br>(por salón o todas)</div>
+      <div class="cu principal" id="est3" style="grid-row:3">Restablecer la contraseña<br>de un estudiante</div>
+      <div class="cu principal" id="est4" style="grid-row:4">Ver quién ya eligió<br>(«N de M» por salón)</div>
+      <div class="cu secundario" id="est5" style="grid-row:1">Revisar las filas del Excel<br>(errores y repetidos)</div>
+      <div class="cu secundario" id="est6" style="grid-row:2 / span 2">Imprimir las tarjetas<br>con las contraseñas</div>
+    </div>
+  </div>
+  <div class="centro"><div class="actor" id="a-coo" data-nombre="Coordinación"></div></div>
+  <div class="lado der">
+    <div class="paquete"><span class="titulo-paquete">Inscripción</span>
+      <div class="cu principal" id="ins1" style="grid-row:1">Programar las fechas<br>de inscripción</div>
+      <div class="cu secundario" id="ins2" style="grid-row:1">Abrir o cerrar<br>la inscripción ahora</div>
+    </div>
+    <div class="paquete"><span class="titulo-paquete">Asignación</span>
+      <div class="cu principal" id="asi1" style="grid-row:1">Registrar el centro de cada<br>salón de preescolar</div>
+      <div class="cu principal" id="asi2" style="grid-row:2">Generar la propuesta<br>(rondas y sorteo)</div>
+      <div class="cu principal" id="asi3" style="grid-row:3">Ajustar la asignación<br>de un estudiante</div>
+      <div class="cu principal" id="asi4" style="grid-row:4">Aprobar la propuesta</div>
+      <div class="cu principal" id="asi5" style="grid-row:5">Reabrir la propuesta</div>
+      <div class="cu principal" id="asi6" style="grid-row:6">Consultar los historiales</div>
+      <div class="cu principal" id="asi7" style="grid-row:7">Descargar los 4 reportes<br>en Excel</div>
+      <div class="cu secundario" id="asi8" style="grid-row:2">Ver sorteos, pendientes<br>y advertencias</div>
+      <div class="cu secundario" id="asi9" style="grid-row:3 / span 3">Escribir el motivo<br>(queda en el historial)</div>
+    </div>
+  </div>
+</div>
+</div>
+<script src="actor.js"></script>
+<script>
+const principales = [...document.querySelectorAll('.cu.principal')].map((e) => e.id);
+dibujar([
+  ...principales.map((c) => ({ de: 'a-coo', a: c, tipo: 'linea', ancla: document.getElementById(c).closest('.izq') ? 'der' : 'izq' })),
+  { de: 'acc1', a: 'acc2', tipo: 'incluye', textoDx: -30, textoDy: -6 },
+  { de: 'acc3', a: 'acc1', tipo: 'extiende', textoDx: -30, textoDy: 14 },
+  { de: 'ofe1', a: 'ofe3', tipo: 'incluye', textoDx: -30, textoDy: -6 },
+  { de: 'ofe2', a: 'ofe3', tipo: 'incluye', textoDx: -30, textoDy: 14 },
+  { de: 'doc2', a: 'doc3', tipo: 'incluye', textoDx: -30, textoDy: -6 },
+  { de: 'est1', a: 'est5', tipo: 'incluye', textoDx: -30, textoDy: -6 },
+  { de: 'est2', a: 'est6', tipo: 'incluye', textoDx: -30, textoDy: -6 },
+  { de: 'est3', a: 'est6', tipo: 'incluye', textoDx: -30, textoDy: 14 },
+  { de: 'ins2', a: 'ins1', tipo: 'extiende', textoDx: -30, textoDy: -6 },
+  { de: 'asi2', a: 'asi8', tipo: 'incluye', textoDx: -30, textoDy: -6 },
+  { de: 'asi3', a: 'asi9', tipo: 'incluye', textoDx: -30, textoDy: -6 },
+  { de: 'asi5', a: 'asi9', tipo: 'incluye', textoDx: -30, textoDy: 14 },
+]);
+</script>
+</body></html>

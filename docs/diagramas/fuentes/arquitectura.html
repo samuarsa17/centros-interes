@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Arquitectura</title>
+<link rel="stylesheet" href="uml.css"><script src="uml.js"></script>
+<style>
+  .rejilla { display: grid; grid-template-columns: 230px 230px 270px 600px; column-gap: 80px; align-items: center; }
+  .bloque { position: relative; z-index: 1; border: 1.5px solid #333; border-radius: 8px; background: #fff; padding: 10px 14px; font-size: 13px; line-height: 1.4; }
+  .bloque b { display: block; font-size: 14.5px; margin-bottom: 3px; }
+  .bloque small { color: #555; }
+  .nube { border: 2px solid #007A40; border-radius: 12px; padding: 34px 18px 18px; position: relative; display: grid; grid-template-columns: 300px 1fr; gap: 26px 60px; background: #fafdfb; }
+  .nube > .titulo { position: absolute; top: 8px; left: 16px; font-weight: bold; color: #007A40; font-size: 15px; }
+  .db { background: #E8F5EE; border-color: #007A40; }
+  .clave { font-size: 11.5px; color: #555; }
+</style></head>
+<body><div id="lienzo">
+<h1>Arquitectura de la aplicación</h1>
+<p class="subtitulo">El navegador descarga la app desde Cloudflare Pages y después habla directamente con Supabase. Las reglas viven en la base de datos (RLS, triggers y funciones).</p>
+<div class="rejilla">
+  <div class="bloque" id="gh"><b>GitHub</b>Código fuente, rama <code>main</code><br><small>cada push → compilación y<br>publicación automáticas</small></div>
+  <div class="bloque" id="cf"><b>Cloudflare Pages</b>Archivos de la app<br>(HTML, JS, CSS)<br><small>centros-interes-sfa.pages.dev</small></div>
+  <div class="bloque" id="usr"><b>Navegador</b>Estudiante, docente o coordinación<br><small>React 19 + TypeScript<br>pantallas → src/data → src/lib<br>ExcelJS (importar y reportes)</small><br><span class="clave">Solo tiene la clave <i>publicable</i>.</span></div>
+  <div class="nube"><span class="titulo">Supabase</span>
+    <div class="bloque" id="auth" style="grid-column:1;grid-row:1"><b>Auth</b>Contraseñas, sesiones y verificación en dos pasos (TOTP)<br><small>rol en app_metadata</small></div>
+    <div class="bloque" id="ef" style="grid-column:1;grid-row:2"><b>Edge Functions</b>crear-cuentas · restablecer-contrasena · cuentas-docentes<br><span class="clave">Usan la clave <i>secreta</i> (solo en el servidor).</span></div>
+    <div class="bloque" id="api" style="grid-column:1;grid-row:3"><b>API REST</b>Tablas y funciones RPC<br><small>con la sesión de quien llama</small></div>
+    <div class="bloque db" id="db" style="grid-column:2;grid-row:1 / span 3;align-self:center"><b>PostgreSQL</b>11 tablas · RLS en todas<br>7 triggers · 23 funciones<br><small>las reglas que nadie<br>puede saltarse</small></div>
+  </div>
+</div>
+</div>
+<script>
+dibujar([
+  { de: 'gh', a: 'cf', tipo: 'asocia', texto: 'build', textoDx: -14, textoDy: -10 },
+  { de: 'cf', a: 'usr', tipo: 'asocia', texto: 'la app', textoDx: -16, textoDy: -10 },
+  { de: 'usr', a: 'auth', tipo: 'asocia', ancla: 'izq', texto: 'iniciar sesión', textoDx: -50, textoDy: -10 },
+  { de: 'usr', a: 'ef', tipo: 'asocia', ancla: 'izq', texto: 'crear cuentas', textoDx: -44, textoDy: -8 },
+  { de: 'usr', a: 'api', tipo: 'asocia', ancla: 'izq', texto: 'leer / guardar', textoDx: -100, textoDy: 18 },
+  { de: 'ef', a: 'auth', tipo: 'asocia', vertical: true, desdeX: 0.5 },
+  { de: 'api', a: 'db', tipo: 'asocia' },
+  { de: 'ef', a: 'db', tipo: 'asocia' },
+  { de: 'auth', a: 'db', tipo: 'linea' },
+]);
+</script>
+</body></html>

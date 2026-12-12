@@ -8,7 +8,7 @@ import type { EstudianteRegistrado, Jornada, ResultadoCuenta, Salon } from '../t
 export const DIRECCION_APP = 'https://centros-interes-sfa.pages.dev';
 
 /** Máximo de estudiantes por llamada a crear-cuentas (lo exige la Edge Function). */
-export const TAMANO_LOTE = 200;
+const TAMANO_LOTE = 200;
 
 /** [1..450] con tamaño 200 → [[1..200], [201..400], [401..450]], en el mismo orden. */
 export function dividirEnLotes<T>(elementos: readonly T[], tamano: number = TAMANO_LOTE): T[][] {

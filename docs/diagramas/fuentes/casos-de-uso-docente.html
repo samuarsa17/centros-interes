@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Casos de uso — Docente</title>
+<link rel="stylesheet" href="uml.css"><script src="uml.js"></script>
+<style>
+  .marco { display: grid; grid-template-columns: 170px 820px; column-gap: 50px; align-items: center; }
+  .sistema { display: grid; grid-template-columns: 330px 330px; column-gap: 100px; row-gap: 30px; }
+  .cu { min-height: 64px; }
+</style></head>
+<body><div id="lienzo">
+<h1>Casos de uso — Docente líder</h1>
+<p class="subtitulo">Coordinación crea su cuenta con el correo institucional y le entrega la contraseña en una tarjeta.</p>
+<div class="marco">
+  <div class="actor" id="a-doc" data-nombre="Docente líder"></div>
+  <div class="sistema"><div class="titulo-sistema">Aplicación Centros de Interés</div>
+    <div class="cu" id="c1" style="grid-column:1">Iniciar sesión con correo<br>institucional y contraseña</div>
+    <div class="cu secundario" id="c1b" style="grid-column:2">Ver «Tu cuenta de docente<br>no está activa»</div>
+    <div class="cu" id="c2" style="grid-column:1">Ver sus Centros de Interés<br>(nombre, línea, eje, grados)</div>
+    <div class="cu secundario" id="c2b" style="grid-column:2">Ver el aviso «La asignación<br>todavía no está aprobada»</div>
+    <div class="cu" id="c3" style="grid-column:1">Ver la lista de estudiantes<br>de cada centro</div>
+    <div class="cu secundario" id="c3b" style="grid-column:2">Descargar la lista<br>en Excel</div>
+    <div class="cu" id="c4" style="grid-column:1">Cerrar sesión</div>
+  </div>
+</div>
+<p class="subtitulo" style="margin:18px 0 0">La lista solo aparece con la propuesta aprobada. Muestra apellidos, nombres, grado, grupo y jornada; nunca el código ni las preferencias.</p>
+</div>
+<script src="actor.js"></script>
+<script>
+dibujar([
+  ...['c1', 'c2', 'c3', 'c4'].map((c) => ({ de: 'a-doc', a: c, tipo: 'linea', ancla: 'izq' })),
+  { de: 'c1b', a: 'c1', tipo: 'extiende', textoDy: -6, textoDx: -26 },
+  { de: 'c2b', a: 'c2', tipo: 'extiende', textoDy: -6, textoDx: -26 },
+  { de: 'c3b', a: 'c3', tipo: 'extiende', textoDy: -6, textoDx: -26 },
+  { de: 'c3', a: 'c2', tipo: 'extiende', texto: '«extend» [propuesta aprobada]', textoDx: 8, textoDy: 4 },
+]);
+</script>
+</body></html>

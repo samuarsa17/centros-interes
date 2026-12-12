@@ -29,7 +29,7 @@ export interface Oferta {
 /**
  * Oferta tal como la ve un estudiante: SIN docente líder ni cupo.
  * La carta del colegio exige que el estudiante no vea al docente.
- * En Supabase esto será una "vista" con solo estas columnas.
+ * En Supabase la entrega la función mi_oferta(), que solo devuelve estas columnas.
  */
 export type OfertaPublica = Pick<Oferta, 'id' | 'lineaFormacion' | 'eje' | 'nombre'>;
 
@@ -42,14 +42,14 @@ export interface Estudiante {
   jornada: Jornada;
 }
 
-/** Estudiante guardado (en Supabase o en la demo), con su id y si ya tiene cuenta. */
+/** Estudiante guardado en Supabase, con su id y si ya tiene cuenta. */
 export interface EstudianteRegistrado extends Estudiante {
   id: number;
   activo: boolean;
   conCuenta: boolean;
 }
 
-/** Resultado por estudiante de crear-cuentas (y de la simulación de la demo). */
+/** Resultado por estudiante de la Edge Function crear-cuentas. */
 export interface ResultadoCuenta {
   id: number;
   codigo: string | null;

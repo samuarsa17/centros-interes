@@ -3,7 +3,7 @@
 // Las partes de la pantalla están en ./asignacion/.
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { asignacion } from '../data/asignacion';
+import { asignacion, type RepositorioAsignacion } from '../data/asignacion';
 import { asignar } from '../lib/asignacion';
 import type { Estudiante, Salon } from '../types';
 import { etiquetaJornada, listarPendientes, prepararEntrada, type Datos } from './asignacion/comun';
@@ -17,7 +17,7 @@ import { Historial } from './asignacion/Historial';
 import { HistorialPropuesta } from './asignacion/HistorialPropuesta';
 import { Reportes } from './asignacion/Reportes';
 
-export function AdminAsignacion() {
+export function AdminAsignacion({ fuente = asignacion }: { fuente?: RepositorioAsignacion }) {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [proporcional, setProporcional] = useState(true);
   const [semillaTexto, setSemillaTexto] = useState('');
@@ -33,14 +33,14 @@ export function AdminAsignacion() {
 
   useEffect(() => {
     let vigente = true;
-    asignacion.cargar()
+    fuente.cargar()
       .then((d) => { if (vigente) setDatos(d); })
       .catch((e: Error) => { if (vigente) setErrorCarga(e.message); });
     return () => { vigente = false; };
-  }, []);
+  }, [fuente]);
   const recargar = async () => {
     try {
-      setDatos(await asignacion.cargar());
+      setDatos(await fuente.cargar());
       setErrorCarga('');
     } catch (e) {
       setErrorCarga((e as Error).message);
@@ -56,7 +56,7 @@ export function AdminAsignacion() {
   async function cambiarCentroSalon(salon: Salon, valor: string) {
     setErrorPreescolar('');
     try {
-      await asignacion.elegirCentroSalon(salon, valor === '' ? null : Number(valor));
+      await fuente.elegirCentroSalon(salon, valor === '' ? null : Number(valor));
       await recargar();
       if (propuesta) setPreescolarCambiado(true);
     } catch (e) {
@@ -87,9 +87,9 @@ export function AdminAsignacion() {
     setConfirmarRegenerar(false);
     setGenerando(true);
     try {
-      const frescos = await asignacion.cargar(); // datos al día (p. ej. preferencias recién guardadas)
+      const frescos = await fuente.cargar(); // datos al día (p. ej. preferencias recién guardadas)
       const resultado = asignar(prepararEntrada(frescos, proporcional, leerSemilla() ?? undefined));
-      await asignacion.guardarPropuesta(resultado);
+      await fuente.guardarPropuesta(resultado);
       await recargar();
       setPreescolarCambiado(false);
       setAjustando(null);
@@ -101,14 +101,14 @@ export function AdminAsignacion() {
   }
 
   async function ajustar(codigo: string, ofertaId: number, motivo: string) {
-    await asignacion.ajustar(codigo, ofertaId, motivo); // si falla, el panel muestra el error
+    await fuente.ajustar(codigo, ofertaId, motivo); // si falla, el panel muestra el error
     await recargar();
     setAjustando(null);
   }
 
   async function aprobar() {
     try {
-      await asignacion.aprobar();
+      await fuente.aprobar();
     } finally {
       await recargar(); // también si falló: así se ve el estado real
     }
@@ -118,7 +118,7 @@ export function AdminAsignacion() {
 
   async function reabrir(motivo: string) {
     try {
-      await asignacion.reabrir(motivo);
+      await fuente.reabrir(motivo);
     } finally {
       await recargar();
     }

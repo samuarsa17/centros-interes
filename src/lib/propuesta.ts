@@ -202,7 +202,7 @@ export interface FilaEvento {
 const EVENTOS: readonly TipoEventoPropuesta[] = ['generada', 'aprobada', 'reabierta'];
 
 /** Texto de una generación: "Semilla 123 · reparto proporcional: sí". */
-export function detalleGeneracion(semilla: number, proporcional: boolean): string {
+function detalleGeneracion(semilla: number, proporcional: boolean): string {
   return `Semilla ${semilla} · reparto proporcional: ${proporcional ? 'sí' : 'no'}`;
 }
 

@@ -2,7 +2,7 @@
 // docente líder y si está activo. Cambiar los grados queda para después. Solo usa la capa de datos `ofertas`.
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { contextoDe, ofertas, type DatosOferta } from '../data/oferta';
+import { contextoDe, ofertas, type DatosOferta, type RepositorioOferta } from '../data/oferta';
 import { PAQUETES, resumenGrados } from '../data/grados';
 import {
   MENSAJE_OFERTA_APROBADA, avisoPreferencias, errorCambioOferta, errorDocenteElegido, type CambiosOferta,
@@ -14,7 +14,7 @@ import { IconoAgregar, IconoEditar } from './Iconos';
 
 const ESTADOS: Record<EstadoOferta, string> = { activo: 'Activo', por_definir: 'Por definir', inactivo: 'Inactivo' };
 
-export function AdminOferta() {
+export function AdminOferta({ fuente = ofertas }: { fuente?: RepositorioOferta }) {
   const [datos, setDatos] = useState<DatosOferta | null>(null);
   const [errorCarga, setErrorCarga] = useState('');
   const [paquete, setPaquete] = useState('todos');
@@ -25,20 +25,20 @@ export function AdminOferta() {
 
   const recargar = useCallback(async () => {
     try {
-      setDatos(await ofertas.cargar());
+      setDatos(await fuente.cargar());
       setErrorCarga('');
     } catch (e) {
       setErrorCarga((e as Error).message);
     }
-  }, []);
+  }, [fuente]);
 
   useEffect(() => {
     let vigente = true;
-    ofertas.cargar()
+    fuente.cargar()
       .then((d) => { if (vigente) setDatos(d); })
       .catch((e: Error) => { if (vigente) setErrorCarga(e.message); });
     return () => { vigente = false; };
-  }, []);
+  }, [fuente]);
 
   const oferta = useMemo(() => datos?.oferta ?? [], [datos]);
   const filtrada = useMemo(() => {
@@ -50,14 +50,14 @@ export function AdminOferta() {
   const conteo = (e: EstadoOferta) => oferta.filter((o) => o.estado === e).length;
 
   async function guardar(o: Oferta, cambios: CambiosOferta) {
-    await ofertas.actualizar(o.id, cambios); // si falla, el formulario muestra el error
+    await fuente.actualizar(o.id, cambios); // si falla, el formulario muestra el error
     setEditando(null);
     setAviso(`Se guardaron los cambios de «${o.nombre}».`);
     await recargar();
   }
 
   async function agregar(nueva: NuevaOferta) {
-    const nombre = await ofertas.crear(nueva); // si falla, el formulario muestra el error
+    const nombre = await fuente.crear(nueva); // si falla, el formulario muestra el error
     setAgregando(false);
     setAviso(`Se agregó «${nombre}» a la oferta.`);
     await recargar();
