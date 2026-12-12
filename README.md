@@ -19,6 +19,7 @@ English version: [`README.en.md`](README.en.md).
 | [`docs/diagramas/`](docs/diagramas/) | Casos de uso, mockups, diagramas de clases y arquitectura (fuentes en `fuentes/`). |
 | [`docs/validacion/registro-de-validaciones.md`](docs/validacion/registro-de-validaciones.md) | Reuniones y decisiones aprobadas, para firmar. |
 | [`supabase/esquema/LEEME.md`](supabase/esquema/LEEME.md) | Esquema completo de la base y cómo reconstruirla. |
+| [`docs/presentacion/`](docs/presentacion/) | Presentación de la sustentación (PowerPoint y PDF). |
 
 ## Quién usa la aplicación
 

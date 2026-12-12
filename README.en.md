@@ -101,7 +101,7 @@ supabase/esquema/   Full database schema and the school's group offer, to rebuil
 supabase/migrations/  Schema changes (already applied, and included in esquema/)
 supabase/functions/   Edge Functions: create and reset student and teacher accounts
 scripts/            2027 simulation, backup script and manual tests against Supabase
-docs/               Technical document, user and operations manuals, diagrams, validation log
+docs/               Technical document, user and operations manuals, diagrams, validation log, presentation
 ```
 
 ## Privacy
