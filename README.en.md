@@ -74,6 +74,22 @@ npm run build    # type-check and build the production bundle into dist/
 `ejemplos/estudiantes_prueba.xlsx` contains **fictitious** students for trying the Excel import. `npm run simulacion`
 re-runs the 2027 simulation with 928 fictitious students.
 
+## Rebuilding the database from scratch
+
+The first 9 tables were created directly in Supabase, before migrations were used. So the migrations alone are not
+enough, and the database is rebuilt from the full snapshot in `supabase/esquema/`. Details are in
+[`supabase/esquema/LEEME.md`](supabase/esquema/LEEME.md). The order is:
+
+1. Create an empty Supabase project.
+2. **Base schema:** run `supabase/esquema/esquema_2026-12-11.sql`. It creates the tables, functions, triggers, RLS
+   policies and grants.
+3. **Migrations:** do **not** run them. The 15 files in `supabase/migrations/` are already included in the schema
+   and are kept as change history.
+4. **Group offer data:** run `supabase/esquema/datos_oferta_2026-12-11.sql`, or load a full backup instead.
+5. Deploy the three Edge Functions and set the `ORIGENES_PERMITIDOS` secret.
+6. Create the first coordination account with `app_metadata.rol = "coordinacion"`.
+7. Set the new project URL and publishable key in Cloudflare Pages.
+
 ## Repository layout
 
 ```

@@ -52,6 +52,27 @@ Para probar la importación usa `ejemplos/estudiantes_prueba.xlsx` (datos fictic
 3 con errores a propósito. `npm run simulacion` repite la simulación de la proyección 2027 con datos ficticios
 (`docs/simulacion_2027.md`).
 
+## Cómo reconstruir la base de datos desde cero
+
+Las 9 tablas iniciales se crearon directamente en Supabase, antes de usar migraciones. Por eso las migraciones solas
+no alcanzan: la base se reconstruye con la foto completa de `supabase/esquema/`. El detalle está en
+[`supabase/esquema/LEEME.md`](supabase/esquema/LEEME.md) y en el
+[manual de operación](docs/manual-de-operacion.md). El orden es:
+
+1. Crear un proyecto vacío en Supabase.
+2. **Esquema base:** ejecutar `supabase/esquema/esquema_2026-12-11.sql`. Crea las 11 tablas, las funciones, los
+   triggers, las políticas RLS y los permisos.
+3. **Migraciones:** **no** se ejecutan. Las 15 de `supabase/migrations/` ya están incluidas en el esquema anterior;
+   se guardan como historia de los cambios. Correrlas otra vez daría errores, porque lo que crean ya existe.
+4. **Datos de la oferta:** ejecutar `supabase/esquema/datos_oferta_2026-12-11.sql` (año 2027, centros, docentes,
+   ofertas y grados). Si hay una copia de seguridad con estudiantes y cuentas, se carga esa en su lugar.
+5. Publicar las tres Edge Functions y configurar el secreto `ORIGENES_PERMITIDOS`.
+6. Crear la primera cuenta de coordinación con `app_metadata.rol = "coordinacion"`.
+7. Poner la dirección y la clave publicable del proyecto nuevo en las variables de Cloudflare Pages.
+
+Los pasos 2 y 4 se pueden hacer desde el SQL Editor de Supabase o con `psql` 19 o más reciente. La reconstrucción
+se probó el 11 de diciembre de 2026 en un PostgreSQL vacío.
+
 ## Organización del código
 
 ```
