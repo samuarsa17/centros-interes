@@ -2,10 +2,13 @@
 // El docente no lee ninguna tabla directamente (RLS "Solo coordinación"): usa tres funciones de la base de datos
 // que lo identifican por su sesión: mi_docente_id(), mis_centros_docente() y mis_estudiantes_docente().
 // Los estudiantes solo llegan cuando la propuesta del año activo está APROBADA.
+// Pestaña «Estudiantes por grado»: estudiantes_por_grado_docente(p_grado), cualquier grado, con el centro asignado.
 
 import { obtenerSupabase } from '../lib/supabase';
 import { mensajeErrorBD } from '../lib/inscripcion';
-import { agruparPorCentro, type DatosDocente, type EstadoPropuestaDocente } from '../lib/misCentros';
+import {
+  agruparPorCentro, type DatosDocente, type EstadoPropuestaDocente, type EstudianteDeGrado,
+} from '../lib/misCentros';
 import { normalizarGrado, normalizarJornada } from './grados';
 import type { CodigoGrado, Jornada } from '../types';
 
@@ -63,4 +66,30 @@ export async function cargarMisCentros(): Promise<DatosDocente> {
       })),
     ),
   };
+}
+
+interface FilaDeGrado {
+  apellidos: string;
+  nombres: string;
+  grado: string;
+  grupo: string | null;
+  jornada: string | null;
+  centro: string | null;
+}
+
+/** Estudiantes activos de un grado del año activo con su centro asignado (vacío si la propuesta no está aprobada). */
+export async function estudiantesDeGrado(grado: CodigoGrado): Promise<EstudianteDeGrado[]> {
+  const { data, error } = await obtenerSupabase().rpc('estudiantes_por_grado_docente', { p_grado: grado });
+  if (error) {
+    if (error.code === 'PGRST202') throw new Error('Esta consulta todavía no está disponible (falta aplicar su migración). Comunícate con coordinación.');
+    throw new Error(mensajeErrorBD(error));
+  }
+  return ((data ?? []) as FilaDeGrado[]).map((e) => ({
+    apellidos: e.apellidos,
+    nombres: e.nombres,
+    grado: (normalizarGrado(e.grado) ?? e.grado) as CodigoGrado,
+    grupo: e.grupo ?? '',
+    jornada: (normalizarJornada(e.jornada) ?? e.jornada ?? '') as Jornada,
+    centro: e.centro,
+  }));
 }
