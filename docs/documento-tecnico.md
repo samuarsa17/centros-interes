@@ -9,13 +9,13 @@ Institución Educativa San Francisco de Asís (Bucaramanga, Colombia)
 | Tutora | Meredy Siza Moreno |
 | Periodo de la práctica | 27 de octubre al 11 de diciembre de 2026 |
 | Sitio publicado | https://centros-interes-sfa.pages.dev |
-| Versión del documento | 1.0, 11 de diciembre de 2026 |
+| Versión del documento | 1.1, 23 de diciembre de 2026 (se agregó el modelo de datos completo, sección 4.4) |
 
 Documentos relacionados (todos en `docs/`):
 - [Manual de usuario](manual-de-usuario.md).
 - [Manual de operación](manual-de-operacion.md): copias de seguridad, restauración y recuperación del servicio.
 - [Explicación del código](explicacion-del-codigo.md): recorrido técnico detallado, base de datos y seguridad.
-- [Diagramas](diagramas/): casos de uso, mockups, clases, tipos y arquitectura. Sus fuentes editables (HTML) están en `diagramas/fuentes/`.
+- [Diagramas](diagramas/): casos de uso, mockups, clases, tipos, arquitectura y modelo de datos. Sus fuentes editables (HTML y Mermaid) están en `diagramas/fuentes/`.
 - [Registro de validaciones](validacion/registro-de-validaciones.md): reuniones y decisiones aprobadas.
 - [Simulación 2027](simulacion_2027.md).
 
@@ -227,17 +227,235 @@ Cómo leerlo:
   - `Propuesta` y `AsignacionPropuesta`;
   - `DatosAsignacion`, `Salon`, `CambioHistorial` y `EventoPropuesta`.
 
-### 4.4 Base de datos
+### 4.4 Modelo de datos
 
-Tiene 11 tablas:
-- `school_years`, `interest_centers`, `teachers`, `center_offerings` y `offering_grades`;
-- `students` y `student_preferences`;
-- `assignments` y `assignment_history`;
-- `assignment_runs` y `assignment_run_events`.
+La base de datos es **PostgreSQL 17**, alojada en Supabase. Es un modelo **relacional** con 11 tablas propias, más la
+tabla de cuentas que administra Supabase (`auth.users`). Los nombres de tablas y columnas están en inglés; la
+aplicación los muestra en español.
 
-El diagrama entidad-relación, los triggers, las funciones y las políticas están en
-[explicación del código, sección 6](explicacion-del-codigo.md#6-base-de-datos). El esquema completo está en
-[`supabase/esquema/`](../supabase/esquema/LEEME.md).
+El modelo responde a cuatro preguntas del colegio:
+1. **¿Qué se ofrece?** Años escolares, centros, docentes, ofertas y los grados que puede atender cada oferta.
+2. **¿Quién participa?** Los estudiantes de cada año.
+3. **¿Qué eligió cada estudiante?** Sus preferencias, en orden.
+4. **¿Qué se decidió y quién lo decidió?** Las propuestas de asignación, las asignaciones y sus dos historiales.
+
+#### 4.4.1 Diagrama entidad-relación
+
+![Diagrama entidad-relación de la base de datos](diagramas/modelo-datos.png)
+
+Cómo leerlo:
+- Cada caja es una tabla, con el **tipo**, el **nombre** y el **papel** de cada columna.
+- **PK** es la llave primaria, **FK** una llave foránea y **UK** un valor que no se puede repetir. Una columna marcada
+  «FK,UK» es foránea y además forma parte de una combinación única.
+- Las líneas unen las tablas relacionadas. Los extremos indican cuántos registros participan:
+  - `||` significa exactamente uno;
+  - `|o` significa cero o uno;
+  - `o{` significa cero o muchos.
+- La fuente editable es [`diagramas/fuentes/modelo-datos.mmd`](diagramas/fuentes/modelo-datos.mmd), en formato Mermaid.
+
+#### 4.4.2 Relaciones
+
+| Tabla principal | Tabla relacionada | Llave foránea | Cardinalidad | Si se borra la principal |
+|---|---|---|---|---|
+| `school_years` | `students` | `students.school_year_id` | 1 a muchos | No se permite |
+| `school_years` | `center_offerings` | `center_offerings.school_year_id` | 1 a muchos | No se permite |
+| `school_years` | `assignment_runs` | `assignment_runs.school_year_id` | 1 a muchos | No se permite |
+| `school_years` | `assignment_run_events` | `assignment_run_events.school_year_id` | 1 a muchos | No se permite |
+| `interest_centers` | `center_offerings` | `center_offerings.center_id` | 1 a muchos | No se permite |
+| `teachers` | `center_offerings` | `center_offerings.teacher_id` (vacía = «Por definir») | 0..1 a muchos | No se permite |
+| `center_offerings` | `offering_grades` | `offering_grades.offering_id` | 1 a muchos | Se borran sus grados |
+| `students` | `student_preferences` | `student_preferences.student_id` | 1 a 0..3 | Se borran sus preferencias |
+| `center_offerings` | `student_preferences` | `student_preferences.offering_id` | 1 a muchos | No se permite |
+| `students` | `assignments` | `assignments.student_id` (única) | 1 a 0..1 | Se borra su asignación |
+| `center_offerings` | `assignments` | `assignments.offering_id` (vacía = pendiente) | 0..1 a muchos | No se permite |
+| `assignment_runs` | `assignments` | `assignments.run_id` | 0..1 a muchos | No se permite |
+| `assignments` | `assignment_history` | `assignment_history.assignment_id` | 0..1 a muchos | El historial se conserva y la llave queda vacía |
+| `assignment_runs` | `assignment_run_events` | `assignment_run_events.run_id` | 0..1 a muchos | El acta se conserva y la llave queda vacía |
+| `auth.users` | `students` y `teachers` | `auth_user_id` (única) | 0..1 a 0..1 | Se desvincula: la llave queda vacía |
+
+`center_offerings` es la tabla central. Resuelve la relación de muchos a muchos entre centros, docentes y años: el
+mismo centro puede ofrecerse varios años, y en un mismo año con varios docentes. Lo mismo hacen `offering_grades`
+(ofertas ↔ grados) y `student_preferences` (estudiantes ↔ ofertas).
+
+#### 4.4.3 Normalización
+
+El modelo está en **tercera forma normal (3FN)**:
+- **1FN:** cada columna guarda un solo valor. Por ejemplo, los grados de una oferta no se guardan como una lista en una
+  columna, sino como filas de `offering_grades`; y las 3 preferencias son 3 filas de `student_preferences`, no 3 columnas.
+- **2FN:** cada tabla tiene una llave primaria simple (`id`), así que ninguna columna depende de solo una parte de la llave.
+- **3FN:** ninguna columna depende de otra que no sea la llave. El nombre, la línea y el eje del centro viven solo en
+  `interest_centers`, y el nombre del docente solo en `teachers`; la oferta guarda únicamente sus llaves foráneas.
+
+Hay dos repeticiones a propósito, para no perder la auditoría:
+- `assignment_history.student_id`: el historial guarda el estudiante, porque al generar una propuesta nueva se borran
+  las asignaciones anteriores y `assignment_id` queda vacío.
+- `assignment_run_events.school_year_id`: el acta guarda el año, porque si se borra una propuesta `run_id` queda vacío
+  y el acta debe seguir apareciendo en el año correcto.
+
+Los **grados** no tienen tabla propia: son un catálogo cerrado de 14 valores (`PREJARDIN`, `JARDIN`, `TRANSICION`,
+`1` a `11`) y una restricción CHECK rechaza cualquier otro valor en `students` y en `offering_grades`.
+
+#### 4.4.4 Diccionario de datos
+
+En todas las tablas, `id` es la llave primaria, un número entero (`bigint`) que la base asigna sola. «Obligatoria: Sí»
+significa que la columna no puede quedar vacía. Las fechas (`timestamptz`) se guardan con zona horaria y la aplicación
+las muestra en hora de Colombia.
+
+**`school_years`**: años escolares. Exactamente uno está activo.
+
+| Columna | Tipo | Obligatoria | Llave | Descripción y reglas |
+|---|---|---|---|---|
+| `id` | bigint | Sí | PK | Identificador. |
+| `year` | integer | Sí | UK | Año escolar, por ejemplo 2027. No se repite. |
+| `is_active` | boolean | Sí | | Año en curso. Por defecto, falso. |
+| `enrollment_opens_at` | timestamptz | No | | Apertura de la inscripción. Vacía = inscripción cerrada. |
+| `enrollment_closes_at` | timestamptz | No | | Cierre de la inscripción. Debe ser posterior a la apertura (CHECK). |
+
+**`interest_centers`**: catálogo de Centros de Interés, sin importar el año.
+
+| Columna | Tipo | Obligatoria | Llave | Descripción y reglas |
+|---|---|---|---|---|
+| `id` | bigint | Sí | PK | Identificador. |
+| `name` | text | Sí | UK | Nombre del centro. No se repite. |
+| `training_line` | text | No | | Línea de formación, por ejemplo «Expresión Franciscana». |
+| `interest_axis` | text | No | | Eje, por ejemplo «Expresión Corporal». |
+| `description` | text | No | | Descripción libre (hoy no se usa). |
+| `is_active` | boolean | Sí | | Centro vigente en el catálogo. Por defecto, verdadero. |
+
+**`teachers`**: docentes líderes.
+
+| Columna | Tipo | Obligatoria | Llave | Descripción y reglas |
+|---|---|---|---|---|
+| `id` | bigint | Sí | PK | Identificador. |
+| `full_name` | text | Sí | UK | Nombre completo. Único sin importar mayúsculas ni espacios repetidos (índice `teachers_nombre_unico`). |
+| `email` | text | No | UK | Correo institucional, solo para la cuenta del docente. Formato válido y hasta 254 caracteres (CHECK); único sin importar mayúsculas. |
+| `is_active` | boolean | Sí | | Docente vigente. La aplicación no deja desactivar a quien dirige un centro activo. |
+| `auth_user_id` | uuid | No | FK, UK | Cuenta del docente en `auth.users`. Vacía = sin cuenta. |
+
+**`center_offerings`**: la oferta de un año, es decir, un centro con su docente y su cupo.
+
+| Columna | Tipo | Obligatoria | Llave | Descripción y reglas |
+|---|---|---|---|---|
+| `id` | bigint | Sí | PK | Identificador. |
+| `school_year_id` | bigint | Sí | FK, UK | Año de la oferta. |
+| `center_id` | bigint | Sí | FK, UK | Centro que se ofrece. |
+| `teacher_id` | bigint | No | FK, UK | Docente líder. Vacío = «Por definir». La combinación año + centro + docente no se repite. |
+| `capacity` | integer | Sí | | Cupo. Por defecto 35 y siempre mayor que 0 (CHECK); no puede bajar de los ya asignados (trigger). |
+| `is_active` | boolean | Sí | | Si los estudiantes la pueden elegir. Activa exige docente; no se desactiva con estudiantes asignados (trigger). |
+
+**`offering_grades`**: grados que puede atender cada oferta.
+
+| Columna | Tipo | Obligatoria | Llave | Descripción y reglas |
+|---|---|---|---|---|
+| `id` | bigint | Sí | PK | Identificador. |
+| `offering_id` | bigint | Sí | FK, UK | Oferta. Si se borra la oferta, se borran sus grados. |
+| `grade` | text | Sí | UK | Grado del catálogo cerrado (CHECK). Una oferta no repite grado. |
+
+**`students`**: estudiantes de un año escolar, importados desde Excel.
+
+| Columna | Tipo | Obligatoria | Llave | Descripción y reglas |
+|---|---|---|---|---|
+| `id` | bigint | Sí | PK | Identificador. |
+| `school_year_id` | bigint | Sí | FK, UK | Año escolar. |
+| `institutional_code` | text | Sí | UK | Código institucional. No se repite dentro del mismo año. Con él entra el estudiante. |
+| `last_names` | text | Sí | | Apellidos. |
+| `first_names` | text | Sí | | Nombres. |
+| `grade` | text | Sí | | Grado del catálogo cerrado (CHECK). |
+| `school_group` | text | No | | Grupo, por ejemplo «A». |
+| `school_shift` | text | No | | Jornada: `MAÑANA`, `TARDE` o `ÚNICA`. |
+| `is_active` | boolean | Sí | | Estudiante vigente. Solo los activos entran en la asignación. |
+| `auth_user_id` | uuid | No | FK, UK | Cuenta del estudiante en `auth.users`. Vacía = sin cuenta (preescolar no tiene). |
+
+**`student_preferences`**: las opciones de cada estudiante, en orden.
+
+| Columna | Tipo | Obligatoria | Llave | Descripción y reglas |
+|---|---|---|---|---|
+| `id` | bigint | Sí | PK | Identificador. |
+| `student_id` | bigint | Sí | FK, UK | Estudiante. Si se borra el estudiante, se borran sus preferencias. |
+| `offering_id` | bigint | Sí | FK, UK | Oferta elegida. El estudiante no repite oferta. Debe estar activa, ser del mismo año y estar autorizada para su grado (trigger). |
+| `preference_rank` | smallint | Sí | UK | Orden: 1, 2 o 3 (CHECK). El estudiante no repite posición. |
+
+**`assignment_runs`**: cada propuesta de asignación generada.
+
+| Columna | Tipo | Obligatoria | Llave | Descripción y reglas |
+|---|---|---|---|---|
+| `id` | bigint | Sí | PK | Identificador. |
+| `school_year_id` | bigint | Sí | FK | Año de la propuesta. Solo puede haber una aprobada por año (índice único parcial). |
+| `seed` | bigint | Sí | | Semilla del sorteo: con la misma semilla y los mismos datos, el resultado se repite. |
+| `proportional_by_group` | boolean | Sí | | Si los cupos se repartieron en proporción entre los salones. |
+| `status` | text | Sí | | `draft` (borrador) o `approved` (aprobada) (CHECK). Aprobada exige fecha de aprobación. |
+| `created_by` | uuid | No | FK | Cuenta de coordinación que la generó. |
+| `created_at` | timestamptz | Sí | | Fecha de creación. |
+| `approved_by` | uuid | No | FK | Cuenta que la aprobó. |
+| `approved_at` | timestamptz | No | | Fecha de aprobación. |
+| `reopened_by` | uuid | No | FK | Cuenta que la reabrió por última vez. |
+| `reopened_at` | timestamptz | No | | Fecha de la última reapertura. |
+| `reopen_reason` | text | No | | Motivo de la última reapertura. |
+
+**`assignments`**: el centro asignado a cada estudiante en la propuesta vigente.
+
+| Columna | Tipo | Obligatoria | Llave | Descripción y reglas |
+|---|---|---|---|---|
+| `id` | bigint | Sí | PK | Identificador. |
+| `student_id` | bigint | Sí | FK, UK | Estudiante. Tiene una sola asignación. |
+| `offering_id` | bigint | No | FK | Oferta asignada. Vacía si está pendiente. Debe estar activa, autorizada para su grado y con cupo (triggers). |
+| `run_id` | bigint | No | FK | Propuesta a la que pertenece. |
+| `preference_rank` | smallint | No | | Opción con la que quedó: 1, 2 o 3 (CHECK). En un ajuste manual, la posición del centro entre sus opciones. Vacía si no fue una de sus opciones, en preescolar y en pendientes. |
+| `status` | text | Sí | | `assigned` (con centro) o `pending` (sin centro) (CHECK). |
+| `origin` | text | No | | Cómo se asignó: `algorithm`, `preschool` o `manual` (CHECK). |
+| `notes` | text | No | | Motivo del pendiente: `sin_cupo`, `sin_preferencias`, `sin_opciones_validas` o `preescolar_sin_asignar`. |
+| `assigned_at` | timestamptz | No | | Fecha de la asignación. |
+
+**`assignment_history`**: historial de ajustes. Lo escribe solo un trigger.
+
+| Columna | Tipo | Obligatoria | Llave | Descripción y reglas |
+|---|---|---|---|---|
+| `id` | bigint | Sí | PK | Identificador. |
+| `assignment_id` | bigint | No | FK | Asignación que cambió. Queda vacía si la asignación se borra. |
+| `student_id` | bigint | No | FK | Estudiante afectado. |
+| `previous_offering_id` | bigint | No | FK | Oferta anterior. Vacía si estaba pendiente. |
+| `new_offering_id` | bigint | No | FK | Oferta nueva. Vacía si quedó pendiente. |
+| `change_reason` | text | No | | Motivo que escribió coordinación (al menos 5 caracteres). |
+| `changed_by` | uuid | No | FK | Cuenta que hizo el cambio. |
+| `changed_at` | timestamptz | Sí | | Fecha del cambio. |
+
+**`assignment_run_events`**: «libro de actas» de las propuestas. Lo escribe solo un trigger y nadie lo puede modificar ni borrar.
+
+| Columna | Tipo | Obligatoria | Llave | Descripción y reglas |
+|---|---|---|---|---|
+| `id` | bigint | Sí | PK | Identificador. |
+| `run_id` | bigint | No | FK | Propuesta. Queda vacía si la propuesta se borra. |
+| `school_year_id` | bigint | Sí | FK | Año escolar. |
+| `event` | text | Sí | | `generada`, `aprobada` o `reabierta` (CHECK). |
+| `reason` | text | No | | Motivo de la reapertura. |
+| `created_by` | uuid | No | | Cuenta que hizo el cambio. |
+| `created_at` | timestamptz | Sí | | Fecha del evento. |
+
+**`auth.users`** (de Supabase): cuentas de acceso. La aplicación solo usa el `id`, el correo y `app_metadata.rol`
+(`estudiante`, `docente` o `coordinacion`). Las contraseñas las guarda Supabase cifradas; la aplicación nunca las
+almacena.
+
+#### 4.4.5 Reglas de integridad y seguridad en la base
+
+Además de las llaves y las restricciones CHECK, la base hace cumplir las reglas del colegio con **7 triggers**:
+
+| Trigger | Tabla | Qué impide o registra |
+|---|---|---|
+| `check_assignment_grade` | `assignments` | Asignar un centro no autorizado para el grado del estudiante. |
+| `check_assignment_capacity` | `assignments` | Pasar del cupo de la oferta. |
+| `check_assignment_active_offering` | `assignments` | Asignar a una oferta inactiva. |
+| `check_student_preference` | `student_preferences` | Que un estudiante inactivo elija, o que se elija una oferta inactiva, de otro año o no autorizada para su grado. |
+| `check_offering_update` | `center_offerings` | Bajar el cupo por debajo de los asignados, desactivar con asignados o activar sin docente. |
+| `log_assignment_change` | `assignments` | Registra en `assignment_history` cada cambio de centro o de estado de una asignación (los ajustes), con quién y por qué. |
+| `log_assignment_run_event` | `assignment_runs` | Registra en `assignment_run_events` cada propuesta generada, aprobada o reabierta. |
+
+Las 11 tablas tienen **seguridad por filas (RLS)** con 17 políticas: sin sesión no se ve nada, el estudiante solo ve lo
+suyo y coordinación lo ve todo, pero solo con verificación en dos pasos. El docente no lee ninguna tabla
+directamente: usa funciones que filtran por su cuenta (ver RNF-01).
+
+El esquema completo, que crea todo lo anterior, está en [`supabase/esquema/`](../supabase/esquema/LEEME.md). Las
+funciones y las políticas se explican en detalle en la
+[explicación del código, sección 6](explicacion-del-codigo.md#6-base-de-datos).
 
 ---
 

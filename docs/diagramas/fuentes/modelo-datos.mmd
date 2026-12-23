@@ -1,0 +1,124 @@
+%% Modelo relacional de la base de datos (Supabase / PostgreSQL), según supabase/esquema/esquema_2026-12-11.sql.
+%% PK = llave primaria, FK = llave foránea, UK = valor único. Se dibuja con Mermaid (erDiagram).
+erDiagram
+  school_years ||--o{ students : "matricula"
+  school_years ||--o{ center_offerings : "ofrece"
+  school_years ||--o{ assignment_runs : "genera"
+  school_years ||--o{ assignment_run_events : "registra"
+  interest_centers ||--o{ center_offerings : "se ofrece como"
+  teachers |o--o{ center_offerings : "dirige"
+  center_offerings ||--o{ offering_grades : "autoriza"
+  students ||--o{ student_preferences : "elige"
+  center_offerings ||--o{ student_preferences : "es elegida en"
+  students ||--o| assignments : "recibe"
+  center_offerings |o--o{ assignments : "asigna"
+  assignment_runs |o--o{ assignments : "contiene"
+  assignments |o--o{ assignment_history : "cambia"
+  students |o--o{ assignment_history : "de"
+  center_offerings |o--o{ assignment_history : "antes y después"
+  assignment_runs |o--o{ assignment_run_events : "actas"
+  auth_users |o--o| students : "cuenta"
+  auth_users |o--o| teachers : "cuenta"
+
+  school_years {
+    bigint id PK
+    integer year UK
+    boolean is_active
+    timestamptz enrollment_opens_at
+    timestamptz enrollment_closes_at
+  }
+  interest_centers {
+    bigint id PK
+    text name UK
+    text training_line
+    text interest_axis
+    text description
+    boolean is_active
+  }
+  teachers {
+    bigint id PK
+    text full_name UK
+    text email UK
+    boolean is_active
+    uuid auth_user_id FK,UK
+  }
+  center_offerings {
+    bigint id PK
+    bigint school_year_id FK,UK
+    bigint center_id FK,UK
+    bigint teacher_id FK,UK
+    integer capacity
+    boolean is_active
+  }
+  offering_grades {
+    bigint id PK
+    bigint offering_id FK,UK
+    text grade UK
+  }
+  students {
+    bigint id PK
+    bigint school_year_id FK,UK
+    text institutional_code UK
+    text last_names
+    text first_names
+    text grade
+    text school_group
+    text school_shift
+    boolean is_active
+    uuid auth_user_id FK,UK
+  }
+  student_preferences {
+    bigint id PK
+    bigint student_id FK,UK
+    bigint offering_id FK,UK
+    smallint preference_rank UK
+  }
+  assignment_runs {
+    bigint id PK
+    bigint school_year_id FK
+    bigint seed
+    boolean proportional_by_group
+    text status
+    uuid created_by FK
+    timestamptz created_at
+    uuid approved_by FK
+    timestamptz approved_at
+    uuid reopened_by FK
+    timestamptz reopened_at
+    text reopen_reason
+  }
+  assignments {
+    bigint id PK
+    bigint student_id FK,UK
+    bigint offering_id FK
+    bigint run_id FK
+    smallint preference_rank
+    text status
+    text origin
+    text notes
+    timestamptz assigned_at
+  }
+  assignment_history {
+    bigint id PK
+    bigint assignment_id FK
+    bigint student_id FK
+    bigint previous_offering_id FK
+    bigint new_offering_id FK
+    text change_reason
+    uuid changed_by FK
+    timestamptz changed_at
+  }
+  assignment_run_events {
+    bigint id PK
+    bigint run_id FK
+    bigint school_year_id FK
+    text event
+    text reason
+    uuid created_by
+    timestamptz created_at
+  }
+  auth_users {
+    uuid id PK
+    text email
+    jsonb app_metadata
+  }
